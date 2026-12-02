@@ -78,6 +78,21 @@ def test_addresses(resolver: DnsResolver) -> None:
     assert resolver.addresses("gone.example").status == "nxdomain"
 
 
+def test_ipv4_queries_a_only(resolver: DnsResolver) -> None:
+    fake = FakeDnspython(
+        {
+            ("v4.example.", "A"): [_rr("A", "192.0.2.1")],
+            ("v6.example.", "A"): dns.resolver.NoAnswer(),
+            ("v6.example.", "AAAA"): [_rr("AAAA", "2001:db8::1")],
+        }
+    )
+    resolver._r = fake  # type: ignore[assignment]
+    assert resolver.ipv4("v4.example").records == ["192.0.2.1"]
+    assert resolver.ipv4("v6.example").status == "nodata"
+    assert resolver.ipv4("gone.example").status == "nxdomain"
+    assert all(rdtype == "A" for _, rdtype in fake.calls)
+
+
 @pytest.mark.parametrize(
     ("exc", "timeout"),
     [
