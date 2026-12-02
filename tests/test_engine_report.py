@@ -40,7 +40,7 @@ def test_healthy_domain(dns, fetcher) -> None:
 def test_null_mx_skips_mtasts_and_tlsrpt(dns, fetcher) -> None:
     dns.mx_records["example.com"] = [(0, "")]
     dns.txt_records["example.com"] = ["v=spf1 -all"]
-    dns.txt_records["_dmarc.example.com"] = ["v=DMARC1; p=reject; rua=mailto:d@example.net"]
+    dns.txt_records["_dmarc.example.com"] = ["v=DMARC1; p=reject; rua=mailto:d@example.com"]
     result = check_domain("example.com", dns, [], fetcher)
     assert [f.id for f in result.findings] == ["mx-null"]
     assert ("TXT", "_mta-sts.example.com") not in dns.queries

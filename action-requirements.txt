@@ -1,0 +1,6 @@
+# The only runtime dependency of the GitHub Action, pinned with the wheel's hash.
+# action.yml installs it with --require-hashes and runs dmarc_check from the action checkout,
+# so nothing is resolved from PyPI at run time. dnspython 2.9 needs Python 3.11 or newer.
+# Update: take version and sha256 of the py3-none-any wheel from https://pypi.org/pypi/dnspython/json
+dnspython==2.9.2 ; python_version >= "3.11" --hash=sha256:af15f7d385a6ae2fb35a796fde2138004c8c42c7389090e2addc83e3b3340fd8
+dnspython==2.8.0 ; python_version < "3.11" --hash=sha256:01d9bbc4a2d76bf0db7c1f729812ded6d912bd318d3b1cf81d30c0f845dbf3af

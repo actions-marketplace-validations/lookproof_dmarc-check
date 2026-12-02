@@ -23,8 +23,9 @@ class GitHubClient:
             raise GitHubError(f"invalid repository {repository!r}")
         self.token = token
         self.repository = repository
-        if not api_url.startswith(("https://", "http://")):
-            raise GitHubError(f"invalid GitHub API URL {api_url!r}")
+        # The token travels in the Authorization header, so only TLS is allowed.
+        if not api_url.lower().startswith("https://") or len(api_url) <= len("https://"):
+            raise GitHubError(f"GitHub API URL must use https: {api_url!r}")
         self.api_url = api_url.rstrip("/")
 
     def request(self, method: str, path: str, body: dict[str, Any] | None = None) -> Any:

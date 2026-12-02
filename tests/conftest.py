@@ -49,7 +49,7 @@ class FakeResolver:
     def ipv4(self, name: str) -> AddrAnswer:
         status, records = self._get(self.addr_records, name, "A")
         v4 = [r for r in records if ":" not in r]
-        return AddrAnswer(status if status != "ok" or v4 else "nodata", v4)
+        return AddrAnswer(status if status != "ok" or v4 else "nodata", v4)  # type: ignore[arg-type]
 
 
 class FakeFetcher:

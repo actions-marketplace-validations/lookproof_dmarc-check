@@ -55,6 +55,8 @@ class Resolver(Protocol):
 
     def addresses(self, name: str) -> AddrAnswer: ...
 
+    def ipv4(self, name: str) -> AddrAnswer: ...
+
 
 def normalize(name: str) -> str:
     return name.strip().rstrip(".").lower()
@@ -114,3 +116,8 @@ class DnsResolver:
         _, aaaa = self._query(name, "AAAA")
         records = [rr.to_text() for rr in a + aaaa]  # type: ignore[attr-defined]
         return AddrAnswer("ok" if records else "nodata", records)
+
+    def ipv4(self, name: str) -> AddrAnswer:
+        """A records only (the SPF exists mechanism, RFC 7208 5.7)."""
+        status, a = self._query(name, "A")
+        return AddrAnswer(status, [rr.to_text() for rr in a])  # type: ignore[attr-defined]

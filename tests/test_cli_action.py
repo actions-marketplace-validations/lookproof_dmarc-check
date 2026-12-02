@@ -242,7 +242,9 @@ def test_github_client_request(monkeypatch) -> None:
         gh.request("GET", "/issues")
 
 
-@pytest.mark.parametrize("url", ["file:///etc/passwd", "http://api.github.com", "HTTP://ghe.example/api/v3", "https:/x"])
+@pytest.mark.parametrize(
+    "url", ["file:///etc/passwd", "http://api.github.com", "HTTP://ghe.example/api/v3", "https:/x"]
+)
 def test_github_client_rejects_non_https_api_url(url: str) -> None:
     # The token goes in the Authorization header, so it must only travel over TLS.
     with pytest.raises(GitHubError, match="https"):

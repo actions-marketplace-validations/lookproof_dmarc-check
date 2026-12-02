@@ -36,9 +36,10 @@ def check_mx(ctx: Context) -> None:
             "Publish a null MX (0 .) if the domain receives no mail",
         )
         return
-    hosts = [host for _, host in ans.records]
-    if "" in hosts:
-        if len(hosts) > 1:
+    # RFC 7505 3: a null MX is a single MX with preference 0 and the exchange ".".
+    null = (0, "") in ans.records
+    if null:
+        if len(ans.records) > 1:
             ctx.add(
                 CHECK,
                 "mx-null-with-others",
@@ -54,8 +55,16 @@ def check_mx(ctx: Context) -> None:
                 f"{ctx.domain} publishes a null MX and accepts no mail; MTA-STS and TLS-RPT are skipped",
             )
             return
-    for host in hosts:
+    for preference, host in ans.records:
         if not host:
+            if not null:
+                ctx.add(
+                    CHECK,
+                    "mx-target-unresolvable",
+                    Severity.ERROR,
+                    f"MX {preference} . points to the root name. It is not a null MX, which needs "
+                    "preference 0 (RFC 7505), and no mail can be delivered to it",
+                )
             continue
         if _is_ip(host):
             ctx.add(CHECK, "mx-target-is-ip", Severity.ERROR, f"MX target {host} is an IP address, not a host name")
