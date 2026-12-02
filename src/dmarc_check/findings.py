@@ -33,6 +33,7 @@ REGISTRY: dict[str, str] = {
     "spf-syntax-error": "spf-syntax-error",
     "spf-too-many-lookups": "spf-too-many-lookups",
     "spf-too-many-void-lookups": "spf-too-many-void-lookups",
+    "spf-mx-too-many-records": "spf-too-many-lookups",
     "spf-pass-all": "spf-pass-all",
     "spf-neutral-all": "spf-neutral-all",
     "spf-no-all": "spf-no-all",
@@ -52,6 +53,8 @@ REGISTRY: dict[str, str] = {
     "dmarc-no-rua": "dmarc-no-rua",
     "dmarc-invalid-report-uri": "dmarc-invalid-report-uri",
     "dmarc-unknown-tag": "dmarc-unknown-tag",
+    "dmarc-inherited": "dmarc-inherited",
+    "dmarc-rua-external-destination": "dmarc-rua-external-destination",
     # DKIM
     "dkim-not-found": "dkim-not-found",
     "dkim-multiple-records": "dkim-multiple-records",

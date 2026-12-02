@@ -242,6 +242,69 @@ def test_github_client_request(monkeypatch) -> None:
         gh.request("GET", "/issues")
 
 
-def test_github_client_rejects_non_http_api_url() -> None:
-    with pytest.raises(GitHubError):
-        GitHubClient("t", "a/b", "file:///etc/passwd")
+@pytest.mark.parametrize(
+    "url", ["file:///etc/passwd", "http://api.github.com", "HTTP://ghe.example/api/v3", "https:/x"]
+)
+def test_github_client_rejects_non_https_api_url(url: str) -> None:
+    # The token goes in the Authorization header, so it must only travel over TLS.
+    with pytest.raises(GitHubError, match="https"):
+        GitHubClient("t", "a/b", url)
+
+
+def test_action_refuses_http_api_url(tmp_path, dns, fetcher, capsys) -> None:
+    healthy(dns, fetcher)
+    env = _env(
+        tmp_path,
+        DMARC_CHECK_CREATE_ISSUE="true",
+        DMARC_CHECK_GITHUB_TOKEN="tok",
+        GITHUB_REPOSITORY="o/r",
+        GITHUB_API_URL="http://ghe.example/api/v3",
+    )
+    assert action.main(env, resolver=dns, fetcher=fetcher) == 1
+    assert "https" in capsys.readouterr().out
+
+
+# action.yml
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def _step(name: str) -> str:
+    text = (ROOT / "action.yml").read_text(encoding="utf-8")
+    start = text.index(f"- name: {name}")
+    end = text.find("\n    - name:", start + 1)
+    return text[start : end if end != -1 else len(text)]
+
+
+def test_token_reaches_the_step_only_with_create_issue() -> None:
+    step = _step("Run dmarc-check")
+    (line,) = [ln.strip() for ln in step.splitlines() if "DMARC_CHECK_GITHUB_TOKEN" in ln]
+    assert "inputs.github-token" in line
+    # The expression yields the token only when create-issue is on, else an empty string.
+    assert "inputs.create-issue" in line and "&& inputs.github-token || ''" in line
+    assert "GITHUB_TOKEN" not in step.replace("DMARC_CHECK_GITHUB_TOKEN", "")
+
+
+def test_install_pins_dnspython_with_hashes() -> None:
+    step = _step("Install dmarc-check")
+    assert "--require-hashes" in step and "--no-deps" in step and "--only-binary=:all:" in step
+    assert "action-requirements.txt" in step
+    # The package itself is not installed from source (that would fetch an unpinned build backend).
+    assert 'pip install --quiet --disable-pip-version-check "$ACTION_PATH"' not in step
+    reqs = [
+        ln.strip()
+        for ln in (ROOT / "action-requirements.txt").read_text(encoding="utf-8").splitlines()
+        if ln.strip() and not ln.lstrip().startswith("#")
+    ]
+    assert reqs
+    for line in reqs:
+        assert line.startswith("dnspython==")
+        assert "--hash=sha256:" in line
+    # Every supported Python gets a pinned wheel.
+    assert any('python_version < "3.11"' in ln for ln in reqs)
+    assert any('python_version >= "3.11"' in ln for ln in reqs)
+
+
+def test_action_runs_from_the_checkout() -> None:
+    step = _step("Run dmarc-check")
+    assert "PYTHONPATH" in step and "/src" in step

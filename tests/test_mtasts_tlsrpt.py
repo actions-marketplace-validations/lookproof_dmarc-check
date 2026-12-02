@@ -109,12 +109,28 @@ def test_not_utf8(dns, fetcher, make_ctx) -> None:
         "version: STSv1\nmode: enforce\nmx: mx1.example.com\nmax_age: forever\n",
         "version: STSv1\nmode: enforce\nmx: mx1.example.com\nmax_age: 99999999\n",
         "version: STSv1\nmode: enforce\nmax_age: 86400\n",
-        "version: STSv1\nmode: enforce\nmode: testing\nmx: mx1.example.com\nmax_age: 86400\n",
         "<html>hello</html>",
     ],
 )
 def test_invalid_policy(dns, fetcher, make_ctx, text: str) -> None:
     assert ids(run(dns, fetcher, make_ctx, resp=policy(text))) == ["mtasts-invalid-policy"]
+
+
+# RFC 8461 3.2: a duplicated non-repeated field keeps its first value.
+def test_duplicate_policy_field_keeps_first(dns, fetcher, make_ctx) -> None:
+    text = "version: STSv1\nmode: enforce\nmode: none\nmx: mx9.example.com\nmax_age: 86400\nmax_age: x\n"
+    ctx = run(dns, fetcher, make_ctx, resp=policy(text))
+    assert ids(ctx) == ["mtasts-mx-not-covered"]
+
+
+def test_duplicate_policy_field_first_value_is_validated(dns, fetcher, make_ctx) -> None:
+    text = "version: STSv1\nmode: strict\nmode: enforce\nmx: mx1.example.com\nmax_age: 86400\n"
+    assert ids(run(dns, fetcher, make_ctx, resp=policy(text))) == ["mtasts-invalid-policy"]
+
+
+def test_duplicate_record_id_keeps_first(dns, fetcher, make_ctx) -> None:
+    ctx = run(dns, fetcher, make_ctx, record="v=STSv1; id=20260101; id=not valid!", resp=policy(POLICY))
+    assert ids(ctx) == []
 
 
 def test_mode_none(dns, fetcher, make_ctx) -> None:
