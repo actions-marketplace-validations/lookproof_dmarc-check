@@ -4,7 +4,7 @@ Scan date: 2026-12-04. Scanned commit: `eb310ee` (`main`).
 
 ## Method
 
-- Tool: `pip-licenses 5.x` (`--from=mixed --format=markdown --with-urls`), installed in a throw-away virtual
+- Tool: `pip-licenses 6.0.1` (`--from=mixed --format=markdown --with-urls`), installed in a throw-away virtual
   environment next to `pip install -e ".[dev]"`. It is not part of `pyproject.toml`, and no dependency was changed.
 - Only package metadata was read. The only network access was the package index during installation.
 - There is no `package.json`, so no npm scan applies. The GitHub Action is a composite action that installs the
