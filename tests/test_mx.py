@@ -62,3 +62,21 @@ def test_target_unresolvable(dns, make_ctx) -> None:
     ctx = make_ctx()
     check_mx(ctx)
     assert ids(ctx) == ["mx-target-unresolvable"]
+
+
+def test_root_target_with_nonzero_preference_is_not_null_mx(dns, make_ctx) -> None:
+    # RFC 7505 3: a null MX has preference 0 and the exchange ".".
+    dns.mx_records["example.com"] = [(10, "")]
+    ctx = make_ctx()
+    check_mx(ctx)
+    assert ids(ctx) == ["mx-target-unresolvable"]
+    assert "preference 0" in ctx.findings[0].message
+    assert not ctx.null_mx
+    assert ctx.mx_hosts == []
+
+
+def test_null_mx_next_to_root_with_other_preference(dns, make_ctx) -> None:
+    dns.mx_records["example.com"] = [(0, ""), (10, "")]
+    ctx = make_ctx()
+    check_mx(ctx)
+    assert ids(ctx) == ["mx-null-with-others"]

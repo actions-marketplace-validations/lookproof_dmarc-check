@@ -8,8 +8,8 @@ All checks are local DNS lookups made with [dnspython](https://www.dnspython.org
 
 | Area | Checks |
 | --- | --- |
-| SPF | A record exists and there is exactly one. Syntax is valid. At most 10 DNS lookups, counted recursively through `include:` and `redirect=`. At most 2 void lookups. Includes that are missing or loop. `+all` (error) and `?all` (warning). |
-| DMARC | A record exists at `_dmarc.<domain>` and there is exactly one. `p`, `sp` and `np` are valid, with a warning for `p=none` and for `sp=none` or `np=none` under an enforcing `p`. Warns when `pct` is below 100 or `t=y` is set. Notes a missing `rua` (info). |
+| SPF | A record exists and there is exactly one. Syntax is valid. At most 10 DNS lookups, counted recursively through `include:` and `redirect=`. At most 2 void lookups and at most 10 MX names per `mx`. Includes that are missing or loop. Evaluated left to right like a receiver: terms after the first `all` are ignored. An error when every sender passes (`+all`, an `include:` or `redirect=` that lets everyone pass, `ip4:0.0.0.0/0`, `ip6:::/0`), a warning for `?all`. |
+| DMARC | The record that applies is found with the RFC 9989 tree walk: `_dmarc.<domain>`, else a parent domain (noted as `dmarc-inherited`). There is exactly one record at a name. `p`, `sp` and `np` are valid, with a warning for `p=none` and for `sp=none` or `np=none` under an enforcing `p`. Warns when `pct` is below 100 or `t=y` is set. Notes a missing `rua` (info), and warns when a `rua` or `ruf` address outside your organizational domain has not authorised your reports (RFC 9990 4). |
 | DKIM | Only the selectors you pass in. The key exists, there is one record and it parses. RSA keys under 2048 bits warn; keys under 1024 bits are an error. Revoked keys (`p=`) and testing mode (`t=y`). Ed25519 is supported. |
 | MX | MX records exist. Null MX (`0 .`, RFC 7505) is recognised: the domain counts as accepting no mail, and MTA-STS and TLS-RPT are skipped. Null MX mixed with other records, MX targets that are IP addresses, and MX hosts without A/AAAA records. |
 | MTA-STS | The `_mta-sts` TXT record (`v=STSv1`, `id`). The policy is fetched from `https://mta-sts.<domain>/.well-known/mta-sts.txt` with certificate and host name validation. Redirects are not followed, and the response must be `text/plain` and at most 64 KiB. Checks the policy syntax, `mode`, a `max_age` of at least one day, and that every MX host matches an `mx:` line. |
@@ -81,7 +81,7 @@ jobs:
 | `resolver` | `""` | Comma-separated DNS server IPs. Defaults to the runner's resolver. |
 | `create-issue` | `false` | Open, update and close one tracking issue. Needs `issues: write`. |
 | `issue-title` | `dmarc-check: mail authentication problems` | Title used to find the tracking issue. |
-| `github-token` | `${{ github.token }}` | Token for `create-issue`. |
+| `github-token` | `${{ github.token }}` | Token for `create-issue`. Passed to the check only when `create-issue` is on, and only sent to an `https://` API URL. |
 | `python-version` | `3.12` | Python used to run the tool. It is not added to `PATH` for later steps. |
 
 ### Outputs
@@ -151,7 +151,7 @@ JSON output:
 ```json
 {
   "tool": "dmarc-check",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "fail_on": "error",
   "failed": true,
   "exit_code": 1,
@@ -182,15 +182,16 @@ JSON output:
 | [`spf-multiple-records`](https://lookproof.dev/findings/spf-multiple-records) | error | More than one SPF record on the domain or an included domain. |
 | [`spf-syntax-error`](https://lookproof.dev/findings/spf-syntax-error) | error | Unknown mechanism, bad IP or prefix, invalid domain, duplicate modifier. |
 | [`spf-too-many-lookups`](https://lookproof.dev/findings/spf-too-many-lookups) | error | More than 10 DNS-querying terms, counted recursively. |
-| [`spf-too-many-void-lookups`](https://lookproof.dev/findings/spf-too-many-void-lookups) | error | More than 2 lookups returned NXDOMAIN or no data. |
+| [`spf-too-many-void-lookups`](https://lookproof.dev/findings/spf-too-many-void-lookups) | error | More than 2 terms had a lookup that returned NXDOMAIN or no data (an `mx` counts when one of its hosts has no address; `exists` asks for A only). |
+| [`spf-mx-too-many-records`](https://lookproof.dev/findings/spf-too-many-lookups) | error | An `mx` mechanism points to more than 10 MX names (RFC 7208 4.6.4), a permanent error. |
 | [`spf-include-not-found`](https://lookproof.dev/findings/spf-include-not-found) | error | An `include:` or `redirect=` target has no SPF record. |
 | [`spf-include-loop`](https://lookproof.dev/findings/spf-include-loop) | error | Includes or redirects form a loop. |
-| [`spf-pass-all`](https://lookproof.dev/findings/spf-pass-all) | error | The record ends in `+all` (or bare `all`). |
-| [`spf-neutral-all`](https://lookproof.dev/findings/spf-neutral-all) | warn | The record ends in `?all`. |
+| [`spf-pass-all`](https://lookproof.dev/findings/spf-pass-all) | error | Every sender passes: the first `all` is `+all` (or bare `all`), directly or through `redirect=`, an `include:` target lets everyone pass, or `ip4:0.0.0.0/0` / `ip6:::/0`. Terms after the first `all` are ignored, as receivers ignore them. |
+| [`spf-neutral-all`](https://lookproof.dev/findings/spf-neutral-all) | warn | The record (or its `redirect=` target) ends in `?all`. |
 | [`spf-ptr-mechanism`](https://lookproof.dev/findings/spf-ptr-mechanism) | warn | Uses the deprecated `ptr` mechanism. |
 | [`spf-no-all`](https://lookproof.dev/findings/spf-no-all) | info | No `all` and no `redirect=`. |
 | [`spf-macro-not-evaluated`](https://lookproof.dev/findings/spf-macro-not-evaluated) | info | Macro terms are counted but not resolved. |
-| [`dmarc-not-found`](https://lookproof.dev/findings/dmarc-not-found) | error | No DMARC record at `_dmarc.<domain>`. |
+| [`dmarc-not-found`](https://lookproof.dev/findings/dmarc-not-found) | error | No DMARC record at `_dmarc.<domain>` or at a parent domain (RFC 9989 tree walk). |
 | [`dmarc-multiple-records`](https://lookproof.dev/findings/dmarc-multiple-records) | error | More than one DMARC record. |
 | [`dmarc-syntax-error`](https://lookproof.dev/findings/dmarc-syntax-error) | error | Malformed or duplicate tags, bad `pct`, `adkim` or `aspf`. |
 | [`dmarc-invalid-policy`](https://lookproof.dev/findings/dmarc-invalid-policy) | error | `p` is missing, or `p`, `sp` or `np` has an invalid value. |
@@ -199,8 +200,10 @@ JSON output:
 | [`dmarc-partial-pct`](https://lookproof.dev/findings/dmarc-partial-pct) | warn | `pct` below 100. |
 | [`dmarc-testing-mode`](https://lookproof.dev/findings/dmarc-testing-mode) | warn | `t=y`. |
 | [`dmarc-invalid-report-uri`](https://lookproof.dev/findings/dmarc-invalid-report-uri) | warn | A `rua` or `ruf` URI is not a valid `mailto:`. |
+| [`dmarc-rua-external-destination`](https://lookproof.dev/findings/dmarc-rua-external-destination) | warn | A `rua` or `ruf` address outside your organizational domain has no `<domain>._report._dmarc.<host>` record authorising it, so receivers send it no reports. |
 | [`dmarc-no-rua`](https://lookproof.dev/findings/dmarc-no-rua) | info | No `rua` tag, so no aggregate reports are sent. |
 | [`dmarc-unknown-tag`](https://lookproof.dev/findings/dmarc-unknown-tag) | info | Tags that receivers ignore. |
+| [`dmarc-inherited`](https://lookproof.dev/findings/dmarc-inherited) | info | The domain has no record of its own; a parent domain's record applies (its `sp`, else `p`). |
 | [`dkim-not-found`](https://lookproof.dev/findings/dkim-not-found) | error | No key at `<selector>._domainkey.<domain>`. |
 | [`dkim-multiple-records`](https://lookproof.dev/findings/dkim-multiple-records) | error | More than one key record for a selector. |
 | [`dkim-syntax-error`](https://lookproof.dev/findings/dkim-syntax-error) | error | Malformed tags, or `v=` that is not `DKIM1` or not first. |
@@ -212,13 +215,13 @@ JSON output:
 | [`dns-domain-not-found`](https://lookproof.dev/findings/dns-domain-not-found) | error | The domain does not exist (NXDOMAIN). |
 | [`mx-null-with-others`](https://lookproof.dev/findings/mx-null-with-others) | error | A null MX next to other MX records. |
 | [`mx-target-is-ip`](https://lookproof.dev/findings/mx-target-is-ip) | error | An MX points to an IP address. |
-| [`mx-target-unresolvable`](https://lookproof.dev/findings/mx-target-unresolvable) | error | An MX host has no A or AAAA record. |
+| [`mx-target-unresolvable`](https://lookproof.dev/findings/mx-target-unresolvable) | error | An MX host has no A or AAAA record, or an MX points to `.` with a preference other than 0 (not a null MX). |
 | [`mx-not-found`](https://lookproof.dev/findings/mx-not-found) | warn | No MX records (implicit MX via A/AAAA). |
 | [`mx-null`](https://lookproof.dev/findings/mx-null) | info | Null MX: the domain accepts no mail. |
 | [`mtasts-multiple-records`](https://lookproof.dev/findings/mtasts-multiple-records) | error | More than one `_mta-sts` record. |
 | [`mtasts-invalid-record`](https://lookproof.dev/findings/mtasts-invalid-record) | error | The `_mta-sts` record lacks `v=STSv1` or a valid `id`. |
 | [`mtasts-policy-unavailable`](https://lookproof.dev/findings/mtasts-policy-unavailable) | error | The policy could not be fetched: TLS or certificate error, redirect, or a status other than 200. |
-| [`mtasts-invalid-policy`](https://lookproof.dev/findings/mtasts-invalid-policy) | error | Wrong content type, too large, or invalid policy fields. |
+| [`mtasts-invalid-policy`](https://lookproof.dev/findings/mtasts-invalid-policy) | error | Wrong content type, too large, or invalid policy fields. A repeated field keeps its first value (RFC 8461 3.2). |
 | [`mtasts-mx-not-covered`](https://lookproof.dev/findings/mtasts-mx-not-covered) | error | An MX host matches no `mx:` line in an `enforce` policy. |
 | [`mtasts-mx-not-covered-testing`](https://lookproof.dev/findings/mtasts-mx-not-covered-testing) | warn | Same, in a `testing` policy. |
 | [`mtasts-mode-none`](https://lookproof.dev/findings/mtasts-mode-none) | warn | `mode: none`. |

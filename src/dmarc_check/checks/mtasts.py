@@ -42,10 +42,9 @@ def parse_policy(text: str) -> tuple[dict[str, str], list[str], list[str]]:
             continue
         if key == "mx":
             mx.append(value)
-        elif key in fields and key in ("version", "mode", "max_age"):
-            problems.append(f"duplicate {key}")
         else:
-            fields[key] = value
+            # RFC 8461 3.2: a duplicated field keeps its first value; later ones are ignored.
+            fields.setdefault(key, value)
     if fields.get("version") != "STSv1":
         problems.append("version must be STSv1")
     mode = fields.get("mode")
@@ -80,7 +79,9 @@ def check_mtasts(ctx: Context) -> None:
         )
         return
     tags, bad = parse_tags(records[0])
-    values = dict(tags)
+    values: dict[str, str] = {}
+    for key, value in tags:
+        values.setdefault(key, value)  # RFC 8461 3.2: the first of a duplicated field applies
     if bad or not _ID.match(values.get("id", "")):
         ctx.add(
             CHECK,

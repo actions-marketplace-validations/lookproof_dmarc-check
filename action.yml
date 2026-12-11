@@ -34,7 +34,7 @@ inputs:
     required: false
     default: "dmarc-check: mail authentication problems"
   github-token:
-    description: Token used for create-issue.
+    description: Token used for create-issue. It is passed to the check only when create-issue is on.
     required: false
     default: ${{ github.token }}
   python-version:
@@ -70,7 +70,9 @@ runs:
         venv="$RUNNER_TEMP/dmarc-check-venv"
         "$PYTHON" -m venv "$venv"
         if [ -x "$venv/bin/python" ]; then py="$venv/bin/python"; else py="$venv/Scripts/python.exe"; fi
-        "$py" -m pip install --quiet --disable-pip-version-check "$ACTION_PATH"
+        # Only the pinned dependency is installed, by hash; dmarc_check runs from the checkout.
+        "$py" -m pip install --quiet --disable-pip-version-check --no-deps --only-binary=:all: \
+          --require-hashes -r "$ACTION_PATH/action-requirements.txt"
         echo "python=$py" >> "$GITHUB_OUTPUT"
 
     - name: Run dmarc-check
@@ -78,11 +80,13 @@ runs:
       shell: bash
       env:
         PYTHON: ${{ steps.install.outputs.python }}
+        PYTHONPATH: ${{ github.action_path }}/src
         DMARC_CHECK_DOMAINS: ${{ inputs.domains }}
         DMARC_CHECK_DKIM_SELECTORS: ${{ inputs.dkim-selectors }}
         DMARC_CHECK_FAIL_ON: ${{ inputs.fail-on }}
         DMARC_CHECK_RESOLVER: ${{ inputs.resolver }}
         DMARC_CHECK_CREATE_ISSUE: ${{ inputs.create-issue }}
         DMARC_CHECK_ISSUE_TITLE: ${{ inputs.issue-title }}
-        DMARC_CHECK_GITHUB_TOKEN: ${{ inputs.github-token }}
+        # The token is only handed to the step when create-issue is on.
+        DMARC_CHECK_GITHUB_TOKEN: ${{ contains(fromJSON('["true","1","yes","on"]'), inputs.create-issue) && inputs.github-token || '' }}
       run: '"$PYTHON" -m dmarc_check.action'

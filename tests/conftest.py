@@ -43,8 +43,13 @@ class FakeResolver:
         return MxAnswer(status, sorted(records))  # type: ignore[arg-type]
 
     def addresses(self, name: str) -> AddrAnswer:
-        status, records = self._get(self.addr_records, name, "A")
+        status, records = self._get(self.addr_records, name, "A+AAAA")
         return AddrAnswer(status, list(records))  # type: ignore[arg-type]
+
+    def ipv4(self, name: str) -> AddrAnswer:
+        status, records = self._get(self.addr_records, name, "A")
+        v4 = [r for r in records if ":" not in r]
+        return AddrAnswer(status if status != "ok" or v4 else "nodata", v4)  # type: ignore[arg-type]
 
 
 class FakeFetcher:
