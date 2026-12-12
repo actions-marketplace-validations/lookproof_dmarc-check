@@ -4,19 +4,6 @@ Checks a domain's mail authentication records (SPF, DMARC, DKIM, MX, MTA-STS and
 
 All checks are local DNS lookups made with [dnspython](https://www.dnspython.org/), plus one HTTPS request for the MTA-STS policy. The tool sends nothing to Lookproof or anyone else and has no telemetry. Each finding links to a page on [lookproof.dev/findings](https://lookproof.dev/findings) that explains it and how to fix it.
 
-## What it checks
-
-| Area | Checks |
-| --- | --- |
-| SPF | A record exists and there is exactly one. Syntax is valid. At most 10 DNS lookups, counted recursively through `include:` and `redirect=`. At most 2 void lookups and at most 10 MX names per `mx`. Includes that are missing or loop. Evaluated left to right like a receiver: terms after the first `all` are ignored. An error when every sender passes (`+all`, an `include:` or `redirect=` that lets everyone pass, `ip4:0.0.0.0/0`, `ip6:::/0`), a warning for `?all`. |
-| DMARC | The record that applies is found with the RFC 9989 tree walk: `_dmarc.<domain>`, else a parent domain (noted as `dmarc-inherited`). There is exactly one record at a name. `p`, `sp` and `np` are valid, with a warning for `p=none` and for `sp=none` or `np=none` under an enforcing `p`. Warns when `pct` is below 100 or `t=y` is set. Notes a missing `rua` (info), and warns when a `rua` or `ruf` address outside your organizational domain has not authorised your reports (RFC 9990 4). |
-| DKIM | Only the selectors you pass in. The key exists, there is one record and it parses. RSA keys under 2048 bits warn; keys under 1024 bits are an error. Revoked keys (`p=`) and testing mode (`t=y`). Ed25519 is supported. |
-| MX | MX records exist. Null MX (`0 .`, RFC 7505) is recognised: the domain counts as accepting no mail, and MTA-STS and TLS-RPT are skipped. Null MX mixed with other records, MX targets that are IP addresses, and MX hosts without A/AAAA records. |
-| MTA-STS | The `_mta-sts` TXT record (`v=STSv1`, `id`). The policy is fetched from `https://mta-sts.<domain>/.well-known/mta-sts.txt` with certificate and host name validation. Redirects are not followed, and the response must be `text/plain` and at most 64 KiB. Checks the policy syntax, `mode`, a `max_age` of at least one day, and that every MX host matches an `mx:` line. |
-| TLS-RPT | `_smtp._tls` has one `v=TLSRPTv1` record with a `rua` of `mailto:` or `https:` URIs. |
-
-DNS timeouts and resolver failures are reported as errors, so a check that could not run never passes silently.
-
 ## Quick start
 
 ### Check on pull requests
@@ -39,9 +26,11 @@ jobs:
       - uses: lookproof/dmarc-check@v1
         with:
           domains: example.com, example.org
-          dkim-selectors: google, s1
+          dkim-selectors: google, s1   # leave out or empty to skip DKIM
           fail-on: error
 ```
+
+DKIM is only checked for the selectors you list: with an empty or missing `dkim-selectors`, DKIM is skipped (DNS has no list of a domain's selectors).
 
 ### Daily check that opens an issue
 
@@ -71,6 +60,15 @@ jobs:
           create-issue: true
 ```
 
+### Run it locally
+
+```bash
+pip install dmarc-check
+dmarc-check example.com example.org --dkim-selector google,s1
+```
+
+The [command line](#command-line) section has every option and the output formats.
+
 ### Inputs
 
 | Input | Default | Description |
@@ -82,6 +80,7 @@ jobs:
 | `create-issue` | `false` | Open, update and close one tracking issue. Needs `issues: write`. |
 | `issue-title` | `dmarc-check: mail authentication problems` | Title used to find the tracking issue. |
 | `github-token` | `${{ github.token }}` | Token for `create-issue`. Passed to the check only when `create-issue` is on, and only sent to an `https://` API URL. |
+| `summary-footer` | `true` | `false` leaves out the last line of the job summary, the link to Senderward. |
 | `python-version` | `3.12` | Python used to run the tool. It is not added to `PATH` for later steps. |
 
 ### Outputs
@@ -92,6 +91,19 @@ jobs:
 | `exit-code` | `0` when nothing matches `fail-on`, `1` when something does, `2` on invalid input. |
 
 The step exits with the same code, so a failing check fails the job. To keep going and read the result yourself, set `continue-on-error: true` on the step and read `steps.<id>.outputs.json`.
+
+## What it checks
+
+| Area | Checks |
+| --- | --- |
+| SPF | A record exists and there is exactly one. Syntax is valid. At most 10 DNS lookups, counted recursively through `include:` and `redirect=`. At most 2 void lookups and at most 10 MX names per `mx`. Includes that are missing or loop. Evaluated left to right like a receiver: terms after the first `all` are ignored. An error when every sender passes (`+all`, an `include:` or `redirect=` that lets everyone pass, `ip4:0.0.0.0/0`, `ip6:::/0`), a warning for `?all`. |
+| DMARC | The record that applies is found with the RFC 9989 tree walk: `_dmarc.<domain>`, else a parent domain (noted as `dmarc-inherited`). There is exactly one record at a name. `p`, `sp` and `np` are valid, with a warning for `p=none` and for `sp=none` or `np=none` under an enforcing `p`. Warns when `pct` is below 100 or `t=y` is set. Notes a missing `rua` (info), and warns when a `rua` or `ruf` address outside your organizational domain has not authorised your reports (RFC 9990 4). |
+| DKIM | Only the selectors you pass in; with none, DKIM is skipped. The key exists, there is one record and it parses. RSA keys under 2048 bits warn; keys under 1024 bits are an error. Revoked keys (`p=`) and testing mode (`t=y`). Ed25519 is supported. |
+| MX | MX records exist. Null MX (`0 .`, RFC 7505) is recognised: the domain counts as accepting no mail, and MTA-STS and TLS-RPT are skipped. Null MX mixed with other records, MX targets that are IP addresses, and MX hosts without A/AAAA records. |
+| MTA-STS | The `_mta-sts` TXT record (`v=STSv1`, `id`). The policy is fetched from `https://mta-sts.<domain>/.well-known/mta-sts.txt` with certificate and host name validation. Redirects are not followed, and the response must be `text/plain` and at most 64 KiB. Checks the policy syntax, `mode`, a `max_age` of at least one day, and that every MX host matches an `mx:` line. |
+| TLS-RPT | `_smtp._tls` has one `v=TLSRPTv1` record with a `rua` of `mailto:` or `https:` URIs. |
+
+DNS timeouts and resolver failures are reported as errors, so a check that could not run never passes silently.
 
 ## Summary output
 
@@ -110,6 +122,8 @@ The action writes a table to the job summary. Findings that match `fail-on` are 
 > | example.org | ok | | No findings |
 >
 > Want daily monitoring, alerts and DMARC report parsing? → https://senderward.com
+
+The last line of the summary is a one-line link to [Senderward](https://senderward.com), a paid monitoring service. Set `summary-footer: false` to leave it out. It is never in the log, the outputs, the command line output or the tracking issue.
 
 Findings that match `fail-on` are also added to the run as error annotations.
 
