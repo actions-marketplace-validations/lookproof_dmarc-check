@@ -153,7 +153,7 @@ JSON output:
 ```json
 {
   "tool": "dmarc-check",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "fail_on": "error",
   "failed": true,
   "exit_code": 1,
@@ -184,10 +184,13 @@ Severities and messages come from the [Lookproof findings catalog](https://lookp
 one the Lookproof API uses (`src/dmarc_check/catalog.json`). In JSON output, `message` is the catalog text, `code`
 the catalog code (for example `MX_NULL` for `mx-null`) and `detail` what the check found.
 
-Two deliberate exceptions keep dmarc-check stricter than the catalog, so the default `--fail-on error` fails a
-CI build for a domain without SPF or DMARC: `spf-not-found` and `dmarc-not-found` are errors here (warnings in
-the catalog). DNS timeouts and failures and internal errors are errors as well, so a check that could not run
-never passes silently. `dkim-weak-key` (1024 to 2047 bits) and `dmarc-rua-external-destination` are not in the
+Three deliberate exceptions keep dmarc-check stricter than the catalog (which says warning for each):
+
+- `spf-not-found` and `dmarc-not-found` are errors, so the default `--fail-on error` fails a CI build for a
+  domain without SPF or DMARC.
+- `dkim-not-found` is an error: you named the selector yourself, so a missing key for it is a real fault.
+- `dns-resolver-timeout`, `dns-resolver-failure` and `check-internal-error` are errors, so a check that could not
+  run never passes silently. `dkim-weak-key` (1024 to 2047 bits) and `dmarc-rua-external-destination` are not in the
 catalog and keep their own severity and message.
 
 | Id | Severity | Meaning |
@@ -219,7 +222,7 @@ catalog and keep their own severity and message.
 | [`dmarc-no-rua`](https://lookproof.dev/findings/dmarc-no-rua) | info | No `rua` tag, so no aggregate reports are sent. |
 | [`dmarc-unknown-tag`](https://lookproof.dev/findings/dmarc-unknown-tag) | info | Tags that receivers ignore. |
 | [`dmarc-inherited`](https://lookproof.dev/findings/dmarc-inherited) | info | The domain has no record of its own; a parent domain's record applies (its `sp`, else `p`). |
-| [`dkim-not-found`](https://lookproof.dev/findings/dkim-not-found) | warn | No key at `<selector>._domainkey.<domain>`. |
+| [`dkim-not-found`](https://lookproof.dev/findings/dkim-not-found) | error | No key at `<selector>._domainkey.<domain>`. |
 | [`dkim-multiple-records`](https://lookproof.dev/findings/dkim-multiple-records) | error | More than one key record for a selector. |
 | [`dkim-syntax-error`](https://lookproof.dev/findings/dkim-syntax-error) | error | Malformed tags, or `v=` that is not `DKIM1` or not first. |
 | [`dkim-invalid-key`](https://lookproof.dev/findings/dkim-invalid-key) | error | The key is not valid base64, cannot be parsed, or has an unknown `k=`. |

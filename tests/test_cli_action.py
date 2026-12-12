@@ -41,9 +41,7 @@ def test_cli_json_pass(patched_cli, capsys) -> None:
 
 
 def test_cli_text_fail_and_selector(patched_cli, dns, capsys) -> None:
-    code = cli.main(
-        ["example.com", "--dkim-selector", "s1", "--resolver", "1.1.1.1", "--timeout", "3", "--fail-on", "warn"]
-    )
+    code = cli.main(["example.com", "--dkim-selector", "s1", "--resolver", "1.1.1.1", "--timeout", "3"])
     out = capsys.readouterr().out
     assert code == 1
     assert "dkim-not-found" in out
@@ -128,7 +126,7 @@ def test_action_pass(tmp_path, dns, fetcher, capsys) -> None:
 
 def test_action_fail_emits_annotations(tmp_path, dns, fetcher, capsys) -> None:
     healthy(dns, fetcher)
-    env = _env(tmp_path, DMARC_CHECK_DKIM_SELECTORS="s1, s2", DMARC_CHECK_FAIL_ON="warn")
+    env = _env(tmp_path, DMARC_CHECK_DKIM_SELECTORS="s1, s2", DMARC_CHECK_FAIL_ON="error")
     code = action.main(env, resolver=dns, fetcher=fetcher)
     out = capsys.readouterr().out
     assert code == 1
@@ -174,13 +172,7 @@ class FakeGitHub(GitHubClient):
 def test_action_creates_issue(tmp_path, dns, fetcher, capsys) -> None:
     healthy(dns, fetcher)
     gh = FakeGitHub()
-    env = _env(
-        tmp_path,
-        DMARC_CHECK_DKIM_SELECTORS="s1",
-        DMARC_CHECK_CREATE_ISSUE="true",
-        GITHUB_RUN_ID="42",
-        DMARC_CHECK_FAIL_ON="warn",
-    )
+    env = _env(tmp_path, DMARC_CHECK_DKIM_SELECTORS="s1", DMARC_CHECK_CREATE_ISSUE="true", GITHUB_RUN_ID="42")
     code = action.main(env, resolver=dns, fetcher=fetcher, client=gh)
     assert code == 1
     method, path, body = gh.calls[-1]

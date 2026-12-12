@@ -1,17 +1,24 @@
 # Changelog
 
-## Unreleased
+## 1.2.0 - 2026-12-12
 
 ### Changed
 
 - Severities and messages come from the Lookproof findings catalog (`src/dmarc_check/catalog.json`), the one the
-  Lookproof API uses. Deliberate exceptions: `spf-not-found` and `dmarc-not-found` stay errors, so the default
-  `--fail-on error` still fails a build for a domain without SPF or DMARC, and DNS timeouts and failures and internal
-  errors stay errors, so a check that could not run never passes.
-- Severity changes: `dkim-not-found` and `dkim-key-too-short` error → warn; `spf-no-all` and `mtasts-mode-testing`
-  info → warn; `dmarc-policy-none`, `dmarc-partial-pct`, `dmarc-testing-mode` and `mtasts-mode-none` warn → info.
-  With the default `--fail-on error`, a missing DKIM selector no longer fails the build; use `--fail-on warn` or
-  `--fail-on error,dkim-not-found` to keep that.
+  Lookproof API uses. Three deliberate exceptions stay errors (the catalog says warning): `spf-not-found` and
+  `dmarc-not-found`, so the default `--fail-on error` still fails a build for a domain without SPF or DMARC;
+  `dkim-not-found`, because you named the selector; and DNS timeouts and failures and internal errors, so a check
+  that could not run never passes. `dkim-weak-key` and `dmarc-rua-external-destination` are not in the catalog and
+  keep their own severity and message.
+- Severity changes:
+  - `dkim-key-too-short`: error → warn
+  - `spf-no-all`, `mtasts-mode-testing`: info → warn
+  - `dmarc-policy-none`, `dmarc-partial-pct`, `dmarc-testing-mode`, `mtasts-mode-none`: warn → info
+
+  With the default `--fail-on error`, a DKIM key under 1024 bits no longer fails the build. `spf-no-all` and
+  `mtasts-mode-testing` now fail a build that uses `--fail-on warn`; `dmarc-policy-none`, `dmarc-partial-pct`,
+  `dmarc-testing-mode` and `mtasts-mode-none` no longer do. Use `--fail-on warn,dmarc-policy-none` (or any other
+  finding id) to keep a finding failing.
 - `message` is the catalog text; what the check found (values, names) is the new `detail` field, shown under the
   message in text output and after it in the job summary and annotations. JSON also has the catalog `code`.
 - The `pct` text follows RFC 9989: receivers that follow it ignore `pct`.

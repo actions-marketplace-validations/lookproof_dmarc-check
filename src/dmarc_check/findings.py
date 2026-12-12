@@ -100,6 +100,9 @@ CATALOG: dict[str, dict[str, str]] = _CATALOG["findings"]
 # CI build for a domain without SPF or DMARC.
 CI_ERRORS: frozenset[str] = frozenset({"spf-not-found", "dmarc-not-found"})
 
+# The user named the DKIM selector, so a missing key for it is a real error (the catalog says warning).
+USER_SELECTOR_ERRORS: frozenset[str] = frozenset({"dkim-not-found"})
+
 # A check that could not run (DNS timeout or failure, internal error) is an error here, so it never
 # passes silently; the catalog says warning.
 INCOMPLETE_ERRORS: frozenset[str] = frozenset({"dns-resolver-timeout", "dns-resolver-failure", "check-internal-error"})
@@ -116,7 +119,7 @@ LOCAL: dict[str, dict[str, str]] = {
 
 
 def severity_of(fid: str) -> Severity:
-    if fid in CI_ERRORS or fid in INCOMPLETE_ERRORS:
+    if fid in CI_ERRORS or fid in USER_SELECTOR_ERRORS or fid in INCOMPLETE_ERRORS:
         return Severity.ERROR
     return Severity((LOCAL.get(fid) or CATALOG[fid])["severity"])
 
