@@ -79,10 +79,10 @@ def test_1024_warns(dns, make_ctx) -> None:
     assert ctx.findings[0].severity is Severity.WARN
 
 
-def test_under_1024_errors(dns, make_ctx) -> None:
+def test_under_1024_is_a_weak_key(dns, make_ctx) -> None:
     ctx = run(dns, make_ctx, key_record(768))
     assert ids(ctx) == ["dkim-key-too-short"]
-    assert ctx.findings[0].severity is Severity.ERROR
+    assert ctx.findings[0].severity is Severity.WARN  # as the catalog's DKIM_WEAK_KEY
     assert ctx.findings[0].url.endswith("/dkim-weak-key")
 
 

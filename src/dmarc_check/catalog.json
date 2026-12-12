@@ -1,0 +1,276 @@
+{
+  "source": "Lookproof findings catalog, https://lookproof.dev/findings",
+  "findings_version": "2",
+  "findings": {
+    "check-internal-error": {
+      "code": "CHECK_INTERNAL_ERROR",
+      "severity": "warn",
+      "message": "The check failed because of an internal error."
+    },
+    "dkim-invalid-key": {
+      "code": "DKIM_INVALID_KEY",
+      "severity": "error",
+      "message": "The DKIM public key is not valid base64."
+    },
+    "dkim-key-revoked": {
+      "code": "DKIM_KEY_REVOKED",
+      "severity": "warn",
+      "message": "The DKIM key for this selector is revoked (empty p tag)."
+    },
+    "dkim-key-too-short": {
+      "code": "DKIM_WEAK_KEY",
+      "severity": "warn",
+      "message": "The RSA key is shorter than 1024 bits."
+    },
+    "dkim-multiple-records": {
+      "code": "DKIM_MULTIPLE_RECORDS",
+      "severity": "error",
+      "message": "More than one DKIM record was found for the selector."
+    },
+    "dkim-not-found": {
+      "code": "DKIM_NOT_FOUND",
+      "severity": "warn",
+      "message": "No DKIM key was found for the given selector."
+    },
+    "dkim-syntax-error": {
+      "code": "DKIM_SYNTAX_ERROR",
+      "severity": "error",
+      "message": "The DKIM record contains a tag that cannot be parsed or has an invalid value."
+    },
+    "dkim-testing-mode": {
+      "code": "DKIM_TESTING_MODE",
+      "severity": "info",
+      "message": "The DKIM record is in testing mode (t=y)."
+    },
+    "dmarc-inherited": {
+      "code": "DMARC_INHERITED",
+      "severity": "info",
+      "message": "The DMARC policy comes from a parent domain."
+    },
+    "dmarc-invalid-policy": {
+      "code": "DMARC_INVALID_POLICY",
+      "severity": "error",
+      "message": "The DMARC record has an invalid p, sp or np tag."
+    },
+    "dmarc-invalid-report-uri": {
+      "code": "DMARC_INVALID_REPORT_URI",
+      "severity": "warn",
+      "message": "A DMARC report address is not a valid URI, so reports are not delivered."
+    },
+    "dmarc-multiple-records": {
+      "code": "DMARC_MULTIPLE_RECORDS",
+      "severity": "error",
+      "message": "More than one DMARC record was found."
+    },
+    "dmarc-no-rua": {
+      "code": "DMARC_NO_RUA",
+      "severity": "info",
+      "message": "The DMARC record has no aggregate report address (rua)."
+    },
+    "dmarc-not-found": {
+      "code": "DMARC_NOT_FOUND",
+      "severity": "warn",
+      "message": "No DMARC record was found for the domain or any of its parent domains."
+    },
+    "dmarc-partial-pct": {
+      "code": "DMARC_PARTIAL_PCT",
+      "severity": "info",
+      "message": "The DMARC record uses pct below 100, a tag that RFC 9989 removed."
+    },
+    "dmarc-policy-none": {
+      "code": "DMARC_POLICY_NONE",
+      "severity": "info",
+      "message": "The DMARC policy is p=none (monitoring only)."
+    },
+    "dmarc-subdomain-policy-none": {
+      "code": "SPOOF_SUBDOMAINS_UNPROTECTED",
+      "severity": "warn",
+      "message": "The DMARC policy is enforced for the domain but not for its subdomains."
+    },
+    "dmarc-syntax-error": {
+      "code": "DMARC_SYNTAX_ERROR",
+      "severity": "error",
+      "message": "The DMARC record contains a tag that cannot be parsed or has an invalid value."
+    },
+    "dmarc-testing-mode": {
+      "code": "DMARC_TESTING_MODE",
+      "severity": "info",
+      "message": "The DMARC policy is in testing mode (t=y)."
+    },
+    "dmarc-unknown-tag": {
+      "code": "DMARC_UNKNOWN_TAG",
+      "severity": "info",
+      "message": "The DMARC record contains tags that are not defined."
+    },
+    "dns-domain-not-found": {
+      "code": "DNS_DOMAIN_NOT_FOUND",
+      "severity": "error",
+      "message": "The DNS resolver reported that the domain does not exist."
+    },
+    "dns-resolver-failure": {
+      "code": "DNS_RESOLVER_FAILURE",
+      "severity": "warn",
+      "message": "The DNS resolver returned a server failure."
+    },
+    "dns-resolver-timeout": {
+      "code": "DNS_RESOLVER_TIMEOUT",
+      "severity": "warn",
+      "message": "The DNS resolver did not answer in time."
+    },
+    "mtasts-invalid-policy": {
+      "code": "MTASTS_INVALID_POLICY",
+      "severity": "error",
+      "message": "The MTA-STS policy file is not valid."
+    },
+    "mtasts-invalid-record": {
+      "code": "MTASTS_INVALID_RECORD",
+      "severity": "error",
+      "message": "The MTA-STS record has invalid syntax."
+    },
+    "mtasts-low-max-age": {
+      "code": "MTASTS_LOW_MAX_AGE",
+      "severity": "warn",
+      "message": "The MTA-STS policy has a max_age below one day."
+    },
+    "mtasts-mode-none": {
+      "code": "MTASTS_MODE_NONE",
+      "severity": "info",
+      "message": "The MTA-STS policy is in mode none."
+    },
+    "mtasts-mode-testing": {
+      "code": "MTASTS_MODE_TESTING",
+      "severity": "warn",
+      "message": "The MTA-STS policy is in testing mode."
+    },
+    "mtasts-multiple-records": {
+      "code": "MTASTS_MULTIPLE_RECORDS",
+      "severity": "error",
+      "message": "More than one MTA-STS record is published."
+    },
+    "mtasts-mx-not-covered": {
+      "code": "MTASTS_MX_NOT_COVERED",
+      "severity": "error",
+      "message": "An MX host is not covered by the enforced MTA-STS policy."
+    },
+    "mtasts-mx-not-covered-testing": {
+      "code": "MTASTS_MX_NOT_COVERED_TESTING",
+      "severity": "warn",
+      "message": "An MX host is not covered by the MTA-STS policy in testing mode."
+    },
+    "mtasts-not-found": {
+      "code": "MTASTS_NOT_FOUND",
+      "severity": "info",
+      "message": "The domain publishes no MTA-STS record."
+    },
+    "mtasts-policy-unavailable": {
+      "code": "MTASTS_POLICY_UNAVAILABLE",
+      "severity": "error",
+      "message": "The MTA-STS policy file could not be fetched."
+    },
+    "mx-not-found": {
+      "code": "MX_NOT_FOUND",
+      "severity": "warn",
+      "message": "The domain has no MX records."
+    },
+    "mx-null": {
+      "code": "MX_NULL",
+      "severity": "info",
+      "message": "The domain publishes a null MX and does not accept mail."
+    },
+    "mx-null-with-others": {
+      "code": "MX_NULL_WITH_OTHERS",
+      "severity": "error",
+      "message": "A null MX is published together with other MX records."
+    },
+    "mx-target-is-ip": {
+      "code": "MX_TARGET_IS_IP",
+      "severity": "error",
+      "message": "An MX record points to an IP address instead of a host name."
+    },
+    "mx-target-unresolvable": {
+      "code": "MX_TARGET_UNRESOLVABLE",
+      "severity": "error",
+      "message": "An MX host has no A or AAAA records."
+    },
+    "spf-include-loop": {
+      "code": "SPF_INCLUDE_LOOP",
+      "severity": "error",
+      "message": "The SPF chain returns to a domain it already evaluated."
+    },
+    "spf-include-not-found": {
+      "code": "SPF_INCLUDE_NOT_FOUND",
+      "severity": "error",
+      "message": "An included or redirected domain has no SPF record."
+    },
+    "spf-macro-not-evaluated": {
+      "code": "SPF_MACRO_NOT_EVALUATED",
+      "severity": "info",
+      "message": "An SPF record contains macros that were not evaluated."
+    },
+    "spf-multiple-records": {
+      "code": "SPF_MULTIPLE_RECORDS",
+      "severity": "error",
+      "message": "More than one SPF record was found for a name in the SPF chain."
+    },
+    "spf-mx-too-many-records": {
+      "code": "SPF_TOO_MANY_LOOKUPS",
+      "severity": "error",
+      "message": "The SPF record needs more than 10 DNS lookups."
+    },
+    "spf-neutral-all": {
+      "code": "SPF_NEUTRAL_ALL",
+      "severity": "warn",
+      "message": "The SPF policy ends with ?all."
+    },
+    "spf-no-all": {
+      "code": "SPF_NO_ALL",
+      "severity": "warn",
+      "message": "The SPF record has no all mechanism and no redirect."
+    },
+    "spf-not-found": {
+      "code": "SPF_NOT_FOUND",
+      "severity": "warn",
+      "message": "No SPF record was found for the domain."
+    },
+    "spf-pass-all": {
+      "code": "SPF_PASS_ALL",
+      "severity": "error",
+      "message": "The SPF policy ends with +all."
+    },
+    "spf-ptr-mechanism": {
+      "code": "SPF_PTR_MECHANISM",
+      "severity": "warn",
+      "message": "An SPF record uses the ptr mechanism."
+    },
+    "spf-softfail-all": {
+      "code": "SPF_SOFTFAIL_ALL",
+      "severity": "info",
+      "message": "The SPF policy ends with softfail (~all)."
+    },
+    "spf-syntax-error": {
+      "code": "SPF_SYNTAX_ERROR",
+      "severity": "error",
+      "message": "An SPF record contains a term that cannot be parsed."
+    },
+    "spf-too-many-lookups": {
+      "code": "SPF_TOO_MANY_LOOKUPS",
+      "severity": "error",
+      "message": "The SPF record needs more than 10 DNS lookups."
+    },
+    "spf-too-many-void-lookups": {
+      "code": "SPF_TOO_MANY_VOID_LOOKUPS",
+      "severity": "error",
+      "message": "More than two SPF lookups returned no data."
+    },
+    "tlsrpt-invalid": {
+      "code": "TLSRPT_INVALID",
+      "severity": "warn",
+      "message": "The TLS-RPT record is not valid."
+    },
+    "tlsrpt-not-found": {
+      "code": "TLSRPT_NOT_FOUND",
+      "severity": "info",
+      "message": "The domain publishes no TLS-RPT record."
+    }
+  }
+}

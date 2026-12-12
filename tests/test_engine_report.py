@@ -82,7 +82,7 @@ def test_control_characters_stripped(dns, fetcher) -> None:
     healthy(dns, fetcher)
     dns.txt_records["example.com"] = ["v=spf1 bogus\n::add-mask::x -all"]
     result = check_domain("example.com", dns, [], fetcher)
-    assert "\n" not in result.findings[0].message
+    assert "\n" not in result.findings[0].detail
 
 
 def test_unregistered_id_rejected() -> None:
@@ -224,7 +224,7 @@ def test_json(dns, fetcher) -> None:
     assert data["fail_on"] == "warn"
     assert data["domains"][0] == {"domain": "good.example", "findings": []}
     first = data["domains"][1]["findings"][0]
-    assert set(first) == {"id", "severity", "check", "domain", "message", "url"}
+    assert set(first) == {"id", "code", "severity", "check", "domain", "message", "detail", "url"}
     assert data["counts"]["warn"] >= 2
 
 
@@ -271,3 +271,49 @@ def test_readme_documents_every_finding() -> None:
         fid for fid, slug in REGISTRY.items() if f"[`{fid}`](https://lookproof.dev/findings/{slug})" not in readme
     ]
     assert not missing
+
+
+def test_every_finding_takes_severity_and_message_from_the_catalog() -> None:
+    from dmarc_check.findings import (
+        CATALOG,
+        CI_ERRORS,
+        INCOMPLETE_ERRORS,
+        LOCAL,
+        USER_SELECTOR_ERRORS,
+        message_of,
+        severity_of,
+    )
+
+    assert {"spf-not-found", "dmarc-not-found"} == CI_ERRORS
+    assert {"dkim-not-found"} == USER_SELECTOR_ERRORS
+    assert {"dns-resolver-timeout", "dns-resolver-failure", "check-internal-error"} == INCOMPLETE_ERRORS
+    for fid in REGISTRY:
+        entry = LOCAL.get(fid) or CATALOG.get(fid)
+        assert entry is not None, f"{fid} is in neither the catalog nor LOCAL"
+        assert message_of(fid) == entry["message"]
+        if fid in CI_ERRORS | USER_SELECTOR_ERRORS | INCOMPLETE_ERRORS:
+            assert severity_of(fid) is Severity.ERROR and entry["severity"] != "error"
+        else:
+            assert severity_of(fid).value == entry["severity"]
+    assert not set(LOCAL) & set(CATALOG), "a finding the catalog has must come from the catalog"
+
+
+def test_readme_severities_match() -> None:
+    import re
+    from pathlib import Path
+
+    from dmarc_check.findings import severity_of
+
+    readme = (Path(__file__).parent.parent / "README.md").read_text(encoding="utf-8")
+    rows = re.findall(r"^\| \[`([a-z0-9-]+)`\]\(https://lookproof\.dev/findings/[a-z0-9-]+\) \| (\w+) \|", readme, re.M)
+    assert {fid for fid, _ in rows} == set(REGISTRY)
+    assert [(f, s) for f, s in rows if severity_of(f).value != s] == []
+
+
+def test_catalog_codes_in_json(dns, fetcher) -> None:
+    healthy(dns, fetcher)
+    dns.txt_records["example.com"] = ["v=spf1 mx ~all"]
+    data = json.loads(to_json(run(["example.com"], dns, [], parse_fail_on("info"), fetcher)))
+    [f] = data["domains"][0]["findings"]
+    assert (f["id"], f["code"], f["severity"]) == ("spf-softfail-all", "SPF_SOFTFAIL_ALL", "info")
+    assert f["message"] == "The SPF policy ends with softfail (~all)." and "~all" in f["detail"]

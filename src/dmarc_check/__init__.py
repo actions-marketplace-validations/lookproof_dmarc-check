@@ -1,3 +1,3 @@
 """dmarc-check: CI checks for SPF, DMARC, DKIM, MX, MTA-STS and TLS-RPT."""
 
-__version__ = "1.1.1"
+__version__ = "1.2.0"
