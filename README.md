@@ -151,7 +151,7 @@ JSON output:
 ```json
 {
   "tool": "dmarc-check",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "fail_on": "error",
   "failed": true,
   "exit_code": 1,
