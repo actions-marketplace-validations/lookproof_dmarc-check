@@ -129,7 +129,7 @@ usage: dmarc-check [-h] [--dkim-selector SELECTOR] [--fail-on FAIL_ON] [--resolv
                    domains [domains ...]
 ```
 
-`--dkim-selector` and `--resolver` can be repeated or comma-separated. The exit codes are the same as the action's: `0` passed, `1` a finding matched `--fail-on`, `2` invalid arguments.
+`--dkim-selector` and `--resolver` can be repeated or comma-separated. `--timeout` is in seconds (default 5, at most 30). The exit codes are the same as the action's: `0` passed, `1` a finding matched `--fail-on`, `2` invalid arguments.
 
 Text output:
 

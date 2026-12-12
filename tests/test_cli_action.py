@@ -25,8 +25,9 @@ def patched_cli(monkeypatch, dns, fetcher):
         seen["timeout"] = timeout
         return dns
 
-    monkeypatch.setattr(cli, "DnsResolver", fake_resolver)
     import dmarc_check.engine as engine
+
+    monkeypatch.setattr(engine, "DnsResolver", fake_resolver)
 
     monkeypatch.setattr(engine, "fetch_policy", fetcher)
     return seen
@@ -56,6 +57,33 @@ def test_cli_usage_errors(patched_cli, capsys) -> None:
     assert cli.main(["not a domain"]) == 2
     assert cli.main(["example.com", "--fail-on", "bogus"]) == 2
     assert "bogus" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "inf", "nan", "30.5"])
+def test_cli_rejects_bad_timeout(patched_cli, capsys, value) -> None:
+    assert cli.main(["example.com", f"--timeout={value}"]) == 2
+    assert capsys.readouterr().err.startswith("dmarc-check: timeout must be above 0")
+    assert patched_cli == {}, "no resolver is made"
+
+
+def test_cli_accepts_the_longest_timeout(patched_cli) -> None:
+    cli.main(["example.com", "--timeout", "30"])
+    assert patched_cli["timeout"] == 30.0
+
+
+@pytest.mark.parametrize("value", ["not-an-ip", "1.2.3.4.5"])
+def test_cli_rejects_bad_resolver(patched_cli, capsys, value) -> None:
+    assert cli.main(["example.com", "--resolver", value]) == 2
+    err = capsys.readouterr().err
+    assert err.startswith("dmarc-check: resolver") and value in err and "Traceback" not in err
+    assert patched_cli == {}
+
+
+def test_cli_rejected_domain_is_quoted_short(patched_cli, capsys) -> None:
+    long = "a" * 1_000_000 + ".example"
+    assert cli.main([long]) == 2
+    err = capsys.readouterr().err
+    assert len(err) < 200 and "1000008 characters" in err
 
 
 # Action
@@ -106,6 +134,18 @@ def test_action_fail_emits_annotations(tmp_path, dns, fetcher, capsys) -> None:
     assert _outputs(tmp_path / "output")["exit-code"] == "1"
     summary = (tmp_path / "summary.md").read_text()
     assert summary.count("senderward.com") == 1
+
+
+def test_action_rejects_bad_resolver(capsys) -> None:
+    code = action.main({"DMARC_CHECK_DOMAINS": "example.com", "DMARC_CHECK_RESOLVER": "not-an-ip"})
+    out = capsys.readouterr().out
+    assert code == 2 and out.startswith("::error title=dmarc-check::resolver") and "Traceback" not in out
+
+
+def test_action_rejected_domain_is_quoted_short(dns, capsys) -> None:
+    code = action.main({"DMARC_CHECK_DOMAINS": "x" * 100_000 + ".example"}, resolver=dns)
+    out = capsys.readouterr().out
+    assert code == 2 and out.startswith("::error title=dmarc-check::") and len(out) < 200
 
 
 def test_action_usage_error(tmp_path, dns, capsys) -> None:

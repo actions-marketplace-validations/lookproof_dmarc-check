@@ -6,6 +6,7 @@ fake without touching the network.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from typing import Literal, Protocol
 
@@ -62,10 +63,23 @@ def normalize(name: str) -> str:
     return name.strip().rstrip(".").lower()
 
 
+def invalid_nameserver(nameservers: list[str]) -> str | None:
+    """The first entry dnspython does not accept as a nameserver, or None."""
+    probe = dns.resolver.Resolver(configure=False)
+    for ns in nameservers:
+        try:
+            probe.nameservers = [ns]
+        except ValueError:
+            return ns
+    return None
+
+
 class DnsResolver:
     """Resolver backed by dnspython with a per-run cache."""
 
     def __init__(self, nameservers: list[str] | None = None, timeout: float = 5.0):
+        if not math.isfinite(timeout) or timeout <= 0:
+            raise ValueError("timeout must be a finite number of seconds above 0")
         self._r = dns.resolver.Resolver(configure=not nameservers)
         if nameservers:
             self._r.nameservers = nameservers

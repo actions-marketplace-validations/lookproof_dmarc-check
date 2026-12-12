@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- A domain must be a hostname: letters, digits and hyphens in each label (after IDNA), and not an IP address.
+  Anything else is rejected as invalid arguments before a DNS query is made.
+- An error message quotes at most the first 80 characters of a rejected value.
+- `--timeout` must be a finite number above 0 and at most 30 seconds.
+- An invalid `--resolver` (or the action's `resolver` input) is reported as invalid arguments (exit code `2`) instead
+  of a traceback.
+
 ## 1.1.0 - 2026-12-04
 
 ### Changed
