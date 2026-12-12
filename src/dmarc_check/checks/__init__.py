@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from ..dns_client import Resolver
-from ..findings import Finding, Severity
+from ..findings import Finding, message_of, severity_of
 from ..https import PolicyFetcher
 
 
@@ -20,11 +20,12 @@ class Context:
     mx_hosts: list[str] = field(default_factory=list)
     null_mx: bool = False
 
-    def add(self, check: str, fid: str, severity: Severity, message: str) -> None:
-        # Messages quote DNS data; strip control characters so a record cannot
+    def add(self, check: str, fid: str, detail: str) -> None:
+        """Add a finding: severity and message from the catalog, detail from the check."""
+        # Details quote DNS data; strip control characters so a record cannot
         # inject lines into logs or GitHub workflow commands.
-        clean = "".join(c if c.isprintable() else "?" for c in message)
-        self.findings.append(Finding(fid, severity, check, clean, self.domain))
+        clean = "".join(c if c.isprintable() else "?" for c in detail)
+        self.findings.append(Finding(fid, severity_of(fid), check, message_of(fid), self.domain, clean))
 
 
 def parse_tags(record: str) -> tuple[list[tuple[str, str]], list[str]]:

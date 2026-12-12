@@ -60,7 +60,7 @@ def test_invalid_sp_np(dns, make_ctx, tag: str) -> None:
 def test_policy_none(dns, make_ctx) -> None:
     ctx = run(dns, make_ctx, "v=DMARC1; p=none; rua=mailto:d@example.com")
     assert ids(ctx) == ["dmarc-policy-none"]
-    assert ctx.findings[0].severity is Severity.WARN
+    assert ctx.findings[0].severity is Severity.INFO
 
 
 @pytest.mark.parametrize("tag", ["sp", "np"])
@@ -78,7 +78,8 @@ def test_sp_none_with_p_none_only_reports_p(dns, make_ctx) -> None:
 def test_partial_pct(dns, make_ctx) -> None:
     ctx = run(dns, make_ctx, f"{GOOD}; pct=25")
     assert ids(ctx) == ["dmarc-partial-pct"]
-    assert ctx.findings[0].severity is Severity.WARN
+    assert ctx.findings[0].severity is Severity.INFO
+    assert "RFC 9989" in ctx.findings[0].message and "only applies" not in ctx.findings[0].detail
 
 
 @pytest.mark.parametrize("pct", ["abc", "101", "-1"])
@@ -136,7 +137,7 @@ def test_subdomain_inherits_organizational_policy(dns, make_ctx) -> None:
     ctx = sub(dns, make_ctx)
     assert ids(ctx) == ["dmarc-inherited"]
     assert ctx.findings[0].severity is Severity.INFO
-    assert "_dmarc.example.com" in ctx.findings[0].message
+    assert "_dmarc.example.com" in ctx.findings[0].detail
     assert ctx.findings[0].url == "https://lookproof.dev/findings/dmarc-inherited"
 
 
@@ -144,7 +145,7 @@ def test_inherited_policy_uses_sp(dns, make_ctx) -> None:
     dns.txt_records["_dmarc.example.com"] = [f"{GOOD}; sp=none"]
     ctx = sub(dns, make_ctx)
     assert ids(ctx) == ["dmarc-inherited", "dmarc-policy-none"]
-    assert "sp=none" in ctx.findings[1].message
+    assert "sp=none" in ctx.findings[1].detail
 
 
 def test_inherited_policy_falls_back_to_p(dns, make_ctx) -> None:
@@ -207,7 +208,7 @@ def test_psd_policy_applies_below_organizational_domain(dns, make_ctx) -> None:
     dns.txt_records["_dmarc.example"] = ["v=DMARC1; p=reject; psd=y; rua=mailto:d@psd.example"]
     ctx = sub(dns, make_ctx, domain="mail.org.example")
     assert ids(ctx)[0] == "dmarc-inherited"
-    assert "_dmarc.example" in ctx.findings[0].message
+    assert "_dmarc.example" in ctx.findings[0].detail
 
 
 def test_parent_without_dmarc_is_not_found(dns, make_ctx) -> None:
@@ -228,13 +229,13 @@ def test_external_rua_not_authorised(dns, make_ctx) -> None:
     ctx = run(dns, make_ctx, "v=DMARC1; p=reject; rua=mailto:d@reports.example.net!10m")
     assert ids(ctx) == ["dmarc-rua-external-destination"]
     assert ctx.findings[0].severity is Severity.WARN
-    assert "example.com._report._dmarc.reports.example.net" in ctx.findings[0].message
+    assert "example.com._report._dmarc.reports.example.net" in ctx.findings[0].detail
 
 
 def test_external_ruf_not_authorised(dns, make_ctx) -> None:
     ctx = run(dns, make_ctx, f"{GOOD}; ruf=mailto:f@example.net")
     assert ids(ctx) == ["dmarc-rua-external-destination"]
-    assert "ruf" in ctx.findings[0].message
+    assert "ruf" in ctx.findings[0].detail
 
 
 def test_external_authorisation_needs_dmarc1_first(dns, make_ctx) -> None:
@@ -262,4 +263,4 @@ def test_external_override_to_another_host(dns, make_ctx) -> None:
     dns.txt_records["example.com._report._dmarc.example.net"] = ["v=DMARC1; rua=mailto:x@other.example.org"]
     ctx = run(dns, make_ctx, "v=DMARC1; p=reject; rua=mailto:d@example.net")
     assert ids(ctx) == ["dmarc-rua-external-destination"]
-    assert "other.example.org" in ctx.findings[0].message
+    assert "other.example.org" in ctx.findings[0].detail

@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from enum import Enum
+from importlib.resources import files
 
 FINDINGS_BASE_URL = "https://lookproof.dev/findings/"
 
@@ -36,6 +38,7 @@ REGISTRY: dict[str, str] = {
     "spf-mx-too-many-records": "spf-too-many-lookups",
     "spf-pass-all": "spf-pass-all",
     "spf-neutral-all": "spf-neutral-all",
+    "spf-softfail-all": "spf-softfail-all",
     "spf-no-all": "spf-no-all",
     "spf-include-not-found": "spf-include-not-found",
     "spf-include-loop": "spf-include-loop",
@@ -87,6 +90,50 @@ REGISTRY: dict[str, str] = {
 }
 
 
+# Severity and message of every finding come from Lookproof's findings catalog (the same catalog the
+# Lookproof API uses), copied into catalog.json. The check's own text, with the values it found, is the
+# finding's detail.
+_CATALOG = json.loads(files(__package__).joinpath("catalog.json").read_text(encoding="utf-8"))
+CATALOG: dict[str, dict[str, str]] = _CATALOG["findings"]
+
+# Deliberately stricter than the catalog (which says warning), so the default --fail-on error fails a
+# CI build for a domain without SPF or DMARC.
+CI_ERRORS: frozenset[str] = frozenset({"spf-not-found", "dmarc-not-found"})
+
+# The user named the DKIM selector, so a missing key for it is a real error (the catalog says warning).
+USER_SELECTOR_ERRORS: frozenset[str] = frozenset({"dkim-not-found"})
+
+# A check that could not run (DNS timeout or failure, internal error) is an error here, so it never
+# passes silently; the catalog says warning.
+INCOMPLETE_ERRORS: frozenset[str] = frozenset({"dns-resolver-timeout", "dns-resolver-failure", "check-internal-error"})
+
+# Findings this tool has and the catalog does not: severity and message are kept here.
+LOCAL: dict[str, dict[str, str]] = {
+    # The catalog's DKIM_WEAK_KEY is a key under 1024 bits (dkim-key-too-short here); this one is 1024 to 2047.
+    "dkim-weak-key": {"severity": "warn", "message": "The RSA key is shorter than 2048 bits."},
+    "dmarc-rua-external-destination": {
+        "severity": "warn",
+        "message": "A DMARC report address on another domain has not authorised reports, so receivers ignore it.",
+    },
+}
+
+
+def severity_of(fid: str) -> Severity:
+    if fid in CI_ERRORS or fid in USER_SELECTOR_ERRORS or fid in INCOMPLETE_ERRORS:
+        return Severity.ERROR
+    return Severity((LOCAL.get(fid) or CATALOG[fid])["severity"])
+
+
+def message_of(fid: str) -> str:
+    return (LOCAL.get(fid) or CATALOG[fid])["message"]
+
+
+def code_of(fid: str) -> str | None:
+    """The finding's code in the Lookproof catalog and API (e.g. MX_NULL for mx-null), if it has one."""
+    entry = CATALOG.get(fid)
+    return entry["code"] if entry else None
+
+
 @dataclass(frozen=True)
 class Finding:
     id: str
@@ -94,21 +141,29 @@ class Finding:
     check: str
     message: str
     domain: str
+    detail: str = ""
 
     def __post_init__(self) -> None:
         if self.id not in REGISTRY:
             raise ValueError(f"unregistered finding id: {self.id}")
 
     @property
+    def text(self) -> str:
+        """Message and detail on one line."""
+        return f"{self.message} {self.detail}".strip()
+
+    @property
     def url(self) -> str:
         return FINDINGS_BASE_URL + REGISTRY[self.id]
 
-    def to_dict(self) -> dict[str, str]:
+    def to_dict(self) -> dict[str, str | None]:
         return {
             "id": self.id,
+            "code": code_of(self.id),
             "severity": self.severity.value,
             "check": self.check,
             "domain": self.domain,
             "message": self.message,
+            "detail": self.detail,
             "url": self.url,
         }

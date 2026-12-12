@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
@@ -13,7 +15,7 @@ from .checks.mtasts import check_mtasts
 from .checks.mx import DomainNotFound, check_mx
 from .checks.spf import check_spf
 from .checks.tlsrpt import check_tlsrpt
-from .dns_client import DnsError, Resolver, normalize
+from .dns_client import DnsError, DnsResolver, Resolver, invalid_nameserver, normalize
 from .findings import REGISTRY, Finding, Severity
 from .https import PolicyFetcher, fetch_policy
 
@@ -22,8 +24,20 @@ EXIT_FAILED = 1
 EXIT_USAGE = 2
 
 
+MAX_QUOTED = 80  # characters of a rejected value shown in an error message
+MAX_TIMEOUT = 30.0  # seconds: the longest DNS timeout accepted
+_LDH_LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?")
+
+
 class UsageError(ValueError):
     pass
+
+
+def quote(value: str) -> str:
+    """A rejected value for an error message: at most MAX_QUOTED characters of it."""
+    if len(value) <= MAX_QUOTED:
+        return repr(value)
+    return f"{value[:MAX_QUOTED]!r}... ({len(value)} characters)"
 
 
 @dataclass
@@ -70,7 +84,7 @@ def parse_fail_on(value: str) -> FailOn:
         elif tok in REGISTRY:
             ids.add(tok)
         else:
-            raise UsageError(f"fail-on: unknown severity or finding id {tok!r}")
+            raise UsageError(f"fail-on: unknown severity or finding id {quote(tok)}")
     return FailOn(threshold, frozenset(ids))
 
 
@@ -85,17 +99,36 @@ def parse_list(values: Iterable[str]) -> list[str]:
 
 
 def validate_domain(domain: str) -> str:
+    """The domain as an ASCII hostname: letters, digits and hyphens in each label (after IDNA)."""
     name = normalize(domain)
-    if "://" in name or "/" in name or "@" in name:
-        raise UsageError(f"{domain!r} is not a domain name")
     try:
-        name = name.encode("idna").decode("ascii")
+        name = name.encode("idna").decode("ascii").lower()
     except UnicodeError as exc:
-        raise UsageError(f"{domain!r} is not a valid domain name") from exc
+        raise UsageError(f"{quote(domain)} is not a valid domain name") from exc
     labels = name.split(".")
-    if len(labels) < 2 or any(not label or len(label) > 63 for label in labels) or len(name) > 253:
-        raise UsageError(f"{domain!r} is not a valid domain name")
+    if (
+        len(labels) < 2
+        or len(name) > 253
+        or any(len(label) > 63 or not _LDH_LABEL.fullmatch(label) for label in labels)
+        or labels[-1].isdigit()
+    ):
+        raise UsageError(f"{quote(domain)} is not a valid domain name")
     return name
+
+
+def validate_timeout(seconds: float) -> float:
+    if not math.isfinite(seconds) or not 0 < seconds <= MAX_TIMEOUT:
+        raise UsageError(f"timeout must be above 0 and at most {MAX_TIMEOUT:g} seconds, not {seconds!r}")
+    return seconds
+
+
+def make_resolver(nameservers: list[str], timeout: float = 5.0) -> DnsResolver:
+    """A DNS resolver for the given servers (empty: the system's), or UsageError for a bad setting."""
+    timeout = validate_timeout(timeout)
+    bad = invalid_nameserver(nameservers)
+    if bad is not None:
+        raise UsageError(f"resolver {quote(bad)} is not an IP address or https URL")
+    return DnsResolver(nameservers or None, timeout=timeout)
 
 
 Check = Callable[[Context], None]
@@ -126,9 +159,9 @@ def check_domain(
             break
         except DnsError as exc:
             fid = "dns-resolver-timeout" if exc.timeout else "dns-resolver-failure"
-            ctx.add(name, fid, Severity.ERROR, f"{name} check incomplete: {exc}")
+            ctx.add(name, fid, f"{name} check incomplete: {exc}")
         except Exception as exc:  # noqa: BLE001 - one broken check must not hide the rest
-            ctx.add(name, "check-internal-error", Severity.ERROR, f"{name} check crashed: {type(exc).__name__}: {exc}")
+            ctx.add(name, "check-internal-error", f"{name} check crashed: {type(exc).__name__}: {exc}")
     return DomainResult(domain, ctx.findings)
 
 

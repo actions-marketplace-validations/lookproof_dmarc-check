@@ -73,13 +73,13 @@ def test_invalid_record(dns, fetcher, make_ctx, record: str) -> None:
 def test_fetch_error(dns, fetcher, make_ctx) -> None:
     ctx = run(dns, fetcher, make_ctx, resp=FetchError("TLS certificate validation failed: expired"))
     assert ids(ctx) == ["mtasts-policy-unavailable"]
-    assert "certificate" in ctx.findings[0].message
+    assert "certificate" in ctx.findings[0].detail
 
 
 def test_redirect_not_followed(dns, fetcher, make_ctx) -> None:
     ctx = run(dns, fetcher, make_ctx, resp=policy("", status=301))
     assert ids(ctx) == ["mtasts-policy-unavailable"]
-    assert "redirect" in ctx.findings[0].message
+    assert "redirect" in ctx.findings[0].detail
 
 
 def test_http_404(dns, fetcher, make_ctx) -> None:
@@ -152,7 +152,7 @@ def test_mx_not_covered_enforce(dns, fetcher, make_ctx) -> None:
     ctx = run(dns, fetcher, make_ctx, resp=policy(POLICY), mx_hosts=[*MX, "backup.example.org"])
     assert ids(ctx) == ["mtasts-mx-not-covered"]
     assert ctx.findings[0].severity is Severity.ERROR
-    assert "backup.example.org" in ctx.findings[0].message
+    assert "backup.example.org" in ctx.findings[0].detail
 
 
 def test_mx_not_covered_testing(dns, fetcher, make_ctx) -> None:

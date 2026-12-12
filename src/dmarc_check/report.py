@@ -33,6 +33,8 @@ def to_text(report: Report) -> str:
             marker = " *" if report.fail_on.matches(f) else ""
             lines.append(f"  {f.severity.value:<6} {f.id}{marker}")
             lines.append(f"         {f.message}")
+            if f.detail:
+                lines.append(f"         {f.detail}")
             lines.append(f"         {f.url}")
         lines.append("")
     verdict = "FAILED" if report.failed else "passed"
@@ -66,7 +68,7 @@ def to_markdown(report: Report, heading: str = "## dmarc-check", footer: bool = 
             lines.append(f"| {result.domain} | ok | | No findings |")
         for f in sorted(result.findings, key=lambda f: _ORDER[f.severity.value]):
             sev = f"**{f.severity.value}**" if report.fail_on.matches(f) else f.severity.value
-            lines.append(f"| {result.domain} | {sev} | [`{f.id}`]({f.url}) | {_cell(f.message)} |")
+            lines.append(f"| {result.domain} | {sev} | [`{f.id}`]({f.url}) | {_cell(f.text)} |")
     lines.append("")
     if footer:
         lines.append(SENDERWARD_LINE)

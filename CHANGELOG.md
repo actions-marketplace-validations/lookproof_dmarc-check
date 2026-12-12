@@ -1,5 +1,43 @@
 # Changelog
 
+## 1.2.0 - 2026-12-12
+
+### Changed
+
+- Severities and messages come from the Lookproof findings catalog (`src/dmarc_check/catalog.json`), the one the
+  Lookproof API uses. Three deliberate exceptions stay errors (the catalog says warning): `spf-not-found` and
+  `dmarc-not-found`, so the default `--fail-on error` still fails a build for a domain without SPF or DMARC;
+  `dkim-not-found`, because you named the selector; and DNS timeouts and failures and internal errors, so a check
+  that could not run never passes. `dkim-weak-key` and `dmarc-rua-external-destination` are not in the catalog and
+  keep their own severity and message.
+- Severity changes:
+  - `dkim-key-too-short`: error → warn
+  - `spf-no-all`, `mtasts-mode-testing`: info → warn
+  - `dmarc-policy-none`, `dmarc-partial-pct`, `dmarc-testing-mode`, `mtasts-mode-none`: warn → info
+
+  With the default `--fail-on error`, a DKIM key under 1024 bits no longer fails the build. `spf-no-all` and
+  `mtasts-mode-testing` now fail a build that uses `--fail-on warn`; `dmarc-policy-none`, `dmarc-partial-pct`,
+  `dmarc-testing-mode` and `mtasts-mode-none` no longer do. Use `--fail-on warn,dmarc-policy-none` (or any other
+  finding id) to keep a finding failing.
+- `message` is the catalog text; what the check found (values, names) is the new `detail` field, shown under the
+  message in text output and after it in the job summary and annotations. JSON also has the catalog `code`.
+- The `pct` text follows RFC 9989: receivers that follow it ignore `pct`.
+
+### Added
+
+- `spf-softfail-all` (info): the SPF record ends in `~all`.
+
+## 1.1.1 - 2026-12-12
+
+### Fixed
+
+- A domain must be a hostname: letters, digits and hyphens in each label (after IDNA), and not an IP address.
+  Anything else is rejected as invalid arguments before a DNS query is made.
+- An error message quotes at most the first 80 characters of a rejected value.
+- `--timeout` must be a finite number above 0 and at most 30 seconds.
+- An invalid `--resolver` (or the action's `resolver` input) is reported as invalid arguments (exit code `2`) instead
+  of a traceback.
+
 ## 1.1.0 - 2026-12-04
 
 ### Changed

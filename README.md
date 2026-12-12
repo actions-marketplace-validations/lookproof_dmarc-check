@@ -99,14 +99,14 @@ The action writes a table to the job summary. Findings that match `fail-on` are 
 
 > ## dmarc-check
 >
-> **❌ Failed** (fail-on: `error`): 1 error, 2 warnings, 1 info
+> **❌ Failed** (fail-on: `error`): 1 error, 1 warning, 2 info
 >
 > | Domain | Severity | Finding | Details |
 > | --- | --- | --- | --- |
-> | example.com | **error** | [`spf-too-many-lookups`](https://lookproof.dev/findings/spf-too-many-lookups) | SPF needs 13 DNS lookups (limit 10) |
-> | example.com | warn | [`dmarc-policy-none`](https://lookproof.dev/findings/dmarc-policy-none) | DMARC policy is p=none: spoofed mail is reported but still delivered |
-> | example.com | warn | [`dkim-weak-key`](https://lookproof.dev/findings/dkim-weak-key) | Selector s1: 1024-bit RSA key; use 2048 bits |
-> | example.com | info | [`tlsrpt-not-found`](https://lookproof.dev/findings/tlsrpt-not-found) | No TLS-RPT record at \_smtp.\_tls.example.com; you will not hear about inbound TLS failures |
+> | example.com | **error** | [`spf-too-many-lookups`](https://lookproof.dev/findings/spf-too-many-lookups) | The SPF record needs more than 10 DNS lookups. SPF needs 13 DNS lookups (limit 10) |
+> | example.com | warn | [`dkim-weak-key`](https://lookproof.dev/findings/dkim-weak-key) | The RSA key is shorter than 2048 bits. Selector s1: 1024-bit RSA key; use 2048 bits |
+> | example.com | info | [`dmarc-policy-none`](https://lookproof.dev/findings/dmarc-policy-none) | The DMARC policy is p=none (monitoring only). DMARC policy is p=none: spoofed mail is reported but still delivered |
+> | example.com | info | [`tlsrpt-not-found`](https://lookproof.dev/findings/tlsrpt-not-found) | The domain publishes no TLS-RPT record. No TLS-RPT record at \_smtp.\_tls.example.com; you will not hear about inbound TLS failures |
 > | example.org | ok | | No findings |
 >
 > Want daily monitoring, alerts and DMARC report parsing? → https://senderward.com
@@ -129,20 +129,22 @@ usage: dmarc-check [-h] [--dkim-selector SELECTOR] [--fail-on FAIL_ON] [--resolv
                    domains [domains ...]
 ```
 
-`--dkim-selector` and `--resolver` can be repeated or comma-separated. The exit codes are the same as the action's: `0` passed, `1` a finding matched `--fail-on`, `2` invalid arguments.
+`--dkim-selector` and `--resolver` can be repeated or comma-separated. `--timeout` is in seconds (default 5, at most 30). The exit codes are the same as the action's: `0` passed, `1` a finding matched `--fail-on`, `2` invalid arguments.
 
 Text output:
 
 ```
 example.com
   error  spf-too-many-lookups *
+         The SPF record needs more than 10 DNS lookups.
          SPF needs 13 DNS lookups (limit 10)
          https://lookproof.dev/findings/spf-too-many-lookups
-  warn   dmarc-policy-none
+  info   dmarc-policy-none
+         The DMARC policy is p=none (monitoring only).
          DMARC policy is p=none: spoofed mail is reported but still delivered
          https://lookproof.dev/findings/dmarc-policy-none
 
-FAILED (fail-on: error): 1 error, 1 warning, 0 info
+FAILED (fail-on: error): 1 error, 0 warnings, 1 info
 * = matches fail-on
 ```
 
@@ -151,21 +153,23 @@ JSON output:
 ```json
 {
   "tool": "dmarc-check",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "fail_on": "error",
   "failed": true,
   "exit_code": 1,
-  "counts": { "error": 1, "warn": 1, "info": 0 },
+  "counts": { "error": 1, "warn": 0, "info": 1 },
   "domains": [
     {
       "domain": "example.com",
       "findings": [
         {
           "id": "spf-too-many-lookups",
+          "code": "SPF_TOO_MANY_LOOKUPS",
           "severity": "error",
           "check": "spf",
           "domain": "example.com",
-          "message": "SPF needs 13 DNS lookups (limit 10)",
+          "message": "The SPF record needs more than 10 DNS lookups.",
+          "detail": "SPF needs 13 DNS lookups (limit 10)",
           "url": "https://lookproof.dev/findings/spf-too-many-lookups"
         }
       ]
@@ -175,6 +179,19 @@ JSON output:
 ```
 
 ## Findings
+
+Severities and messages come from the [Lookproof findings catalog](https://lookproof.dev/findings), the same
+one the Lookproof API uses (`src/dmarc_check/catalog.json`). In JSON output, `message` is the catalog text, `code`
+the catalog code (for example `MX_NULL` for `mx-null`) and `detail` what the check found.
+
+Three deliberate exceptions keep dmarc-check stricter than the catalog (which says warning for each):
+
+- `spf-not-found` and `dmarc-not-found` are errors, so the default `--fail-on error` fails a CI build for a
+  domain without SPF or DMARC.
+- `dkim-not-found` is an error: you named the selector yourself, so a missing key for it is a real fault.
+- `dns-resolver-timeout`, `dns-resolver-failure` and `check-internal-error` are errors, so a check that could not
+  run never passes silently. `dkim-weak-key` (1024 to 2047 bits) and `dmarc-rua-external-destination` are not in the
+catalog and keep their own severity and message.
 
 | Id | Severity | Meaning |
 | --- | --- | --- |
@@ -188,17 +205,18 @@ JSON output:
 | [`spf-include-loop`](https://lookproof.dev/findings/spf-include-loop) | error | Includes or redirects form a loop. |
 | [`spf-pass-all`](https://lookproof.dev/findings/spf-pass-all) | error | Every sender passes: the first `all` is `+all` (or bare `all`), directly or through `redirect=`, an `include:` target lets everyone pass, or `ip4:0.0.0.0/0` / `ip6:::/0`. Terms after the first `all` are ignored, as receivers ignore them. |
 | [`spf-neutral-all`](https://lookproof.dev/findings/spf-neutral-all) | warn | The record (or its `redirect=` target) ends in `?all`. |
+| [`spf-softfail-all`](https://lookproof.dev/findings/spf-softfail-all) | info | The record (or its `redirect=` target) ends in `~all`. |
 | [`spf-ptr-mechanism`](https://lookproof.dev/findings/spf-ptr-mechanism) | warn | Uses the deprecated `ptr` mechanism. |
-| [`spf-no-all`](https://lookproof.dev/findings/spf-no-all) | info | No `all` and no `redirect=`. |
+| [`spf-no-all`](https://lookproof.dev/findings/spf-no-all) | warn | No `all` and no `redirect=`. |
 | [`spf-macro-not-evaluated`](https://lookproof.dev/findings/spf-macro-not-evaluated) | info | Macro terms are counted but not resolved. |
 | [`dmarc-not-found`](https://lookproof.dev/findings/dmarc-not-found) | error | No DMARC record at `_dmarc.<domain>` or at a parent domain (RFC 9989 tree walk). |
 | [`dmarc-multiple-records`](https://lookproof.dev/findings/dmarc-multiple-records) | error | More than one DMARC record. |
 | [`dmarc-syntax-error`](https://lookproof.dev/findings/dmarc-syntax-error) | error | Malformed or duplicate tags, bad `pct`, `adkim` or `aspf`. |
 | [`dmarc-invalid-policy`](https://lookproof.dev/findings/dmarc-invalid-policy) | error | `p` is missing, or `p`, `sp` or `np` has an invalid value. |
-| [`dmarc-policy-none`](https://lookproof.dev/findings/dmarc-policy-none) | warn | `p=none`. |
+| [`dmarc-policy-none`](https://lookproof.dev/findings/dmarc-policy-none) | info | `p=none`. |
 | [`dmarc-subdomain-policy-none`](https://lookproof.dev/findings/spoof-subdomains-unprotected) | warn | `sp=none` or `np=none` while `p` enforces. |
-| [`dmarc-partial-pct`](https://lookproof.dev/findings/dmarc-partial-pct) | warn | `pct` below 100. |
-| [`dmarc-testing-mode`](https://lookproof.dev/findings/dmarc-testing-mode) | warn | `t=y`. |
+| [`dmarc-partial-pct`](https://lookproof.dev/findings/dmarc-partial-pct) | info | `pct` below 100. |
+| [`dmarc-testing-mode`](https://lookproof.dev/findings/dmarc-testing-mode) | info | `t=y`. |
 | [`dmarc-invalid-report-uri`](https://lookproof.dev/findings/dmarc-invalid-report-uri) | warn | A `rua` or `ruf` URI is not a valid `mailto:`. |
 | [`dmarc-rua-external-destination`](https://lookproof.dev/findings/dmarc-rua-external-destination) | warn | A `rua` or `ruf` address outside your organizational domain has no `<domain>._report._dmarc.<host>` record authorising it, so receivers send it no reports. |
 | [`dmarc-no-rua`](https://lookproof.dev/findings/dmarc-no-rua) | info | No `rua` tag, so no aggregate reports are sent. |
@@ -208,7 +226,7 @@ JSON output:
 | [`dkim-multiple-records`](https://lookproof.dev/findings/dkim-multiple-records) | error | More than one key record for a selector. |
 | [`dkim-syntax-error`](https://lookproof.dev/findings/dkim-syntax-error) | error | Malformed tags, or `v=` that is not `DKIM1` or not first. |
 | [`dkim-invalid-key`](https://lookproof.dev/findings/dkim-invalid-key) | error | The key is not valid base64, cannot be parsed, or has an unknown `k=`. |
-| [`dkim-key-too-short`](https://lookproof.dev/findings/dkim-weak-key) | error | RSA key under 1024 bits. |
+| [`dkim-key-too-short`](https://lookproof.dev/findings/dkim-weak-key) | warn | RSA key under 1024 bits. |
 | [`dkim-weak-key`](https://lookproof.dev/findings/dkim-weak-key) | warn | RSA key from 1024 up to 2047 bits. |
 | [`dkim-key-revoked`](https://lookproof.dev/findings/dkim-key-revoked) | warn | Empty `p=`. |
 | [`dkim-testing-mode`](https://lookproof.dev/findings/dkim-testing-mode) | info | `t=y`. |
@@ -224,9 +242,9 @@ JSON output:
 | [`mtasts-invalid-policy`](https://lookproof.dev/findings/mtasts-invalid-policy) | error | Wrong content type, too large, or invalid policy fields. A repeated field keeps its first value (RFC 8461 3.2). |
 | [`mtasts-mx-not-covered`](https://lookproof.dev/findings/mtasts-mx-not-covered) | error | An MX host matches no `mx:` line in an `enforce` policy. |
 | [`mtasts-mx-not-covered-testing`](https://lookproof.dev/findings/mtasts-mx-not-covered-testing) | warn | Same, in a `testing` policy. |
-| [`mtasts-mode-none`](https://lookproof.dev/findings/mtasts-mode-none) | warn | `mode: none`. |
+| [`mtasts-mode-none`](https://lookproof.dev/findings/mtasts-mode-none) | info | `mode: none`. |
 | [`mtasts-low-max-age`](https://lookproof.dev/findings/mtasts-low-max-age) | warn | `max_age` under 86400 seconds. |
-| [`mtasts-mode-testing`](https://lookproof.dev/findings/mtasts-mode-testing) | info | `mode: testing`. |
+| [`mtasts-mode-testing`](https://lookproof.dev/findings/mtasts-mode-testing) | warn | `mode: testing`. |
 | [`mtasts-not-found`](https://lookproof.dev/findings/mtasts-not-found) | info | No MTA-STS record. |
 | [`tlsrpt-invalid`](https://lookproof.dev/findings/tlsrpt-invalid) | warn | Several records, a missing `rua`, or a URI that is not `mailto:` or `https:`. |
 | [`tlsrpt-not-found`](https://lookproof.dev/findings/tlsrpt-not-found) | info | No TLS-RPT record. |
