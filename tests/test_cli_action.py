@@ -124,6 +124,22 @@ def test_action_pass(tmp_path, dns, fetcher, capsys) -> None:
     assert "::error" not in capsys.readouterr().out
 
 
+def test_action_summary_footer_can_be_turned_off(tmp_path, dns, fetcher) -> None:
+    # lookproof/lookproof#357: the Senderward line is optional (summary-footer: false).
+    healthy(dns, fetcher)
+    code = action.main(_env(tmp_path, DMARC_CHECK_SUMMARY_FOOTER="false"), resolver=dns, fetcher=fetcher)
+    assert code == 0
+    summary = (tmp_path / "summary.md").read_text()
+    assert "senderward" not in summary
+    assert "✅ Passed" in summary
+
+
+def test_action_yml_passes_the_summary_footer() -> None:
+    text = (Path(__file__).resolve().parents[1] / "action.yml").read_text()
+    assert "  summary-footer:\n" in text
+    assert "DMARC_CHECK_SUMMARY_FOOTER: ${{ inputs.summary-footer }}" in text
+
+
 def test_action_fail_emits_annotations(tmp_path, dns, fetcher, capsys) -> None:
     healthy(dns, fetcher)
     env = _env(tmp_path, DMARC_CHECK_DKIM_SELECTORS="s1, s2", DMARC_CHECK_FAIL_ON="error")

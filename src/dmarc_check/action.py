@@ -63,7 +63,9 @@ def main(
     for f in report.failing:
         print(f"::error title=dmarc-check {f.id} ({f.domain})::{_escape(f.text)} {f.url}")
 
-    _append(env.get("GITHUB_STEP_SUMMARY"), to_markdown(report))
+    # summary-footer (lookproof/lookproof#357): the Senderward line can be turned off.
+    footer = _bool(env.get("DMARC_CHECK_SUMMARY_FOOTER", "true"))
+    _append(env.get("GITHUB_STEP_SUMMARY"), to_markdown(report, footer=footer))
     _set_output(env.get("GITHUB_OUTPUT"), "json", to_json(report))
     _set_output(env.get("GITHUB_OUTPUT"), "exit-code", str(report.exit_code))
 

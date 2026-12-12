@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Action input `summary-footer` (default `true`): `false` leaves out the one-line Senderward link at the end of the job
+  summary. The README says the line is there and how to turn it off.
+
+### Changed
+
+- README: the workflow examples and the local command come before the table of checks, and an empty
+  `dkim-selectors` is stated to skip DKIM.
+
 ## 1.2.0 - 2026-12-12
 
 ### Changed
