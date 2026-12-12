@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import re
 
-from ..findings import Severity
 from . import Context, parse_tags
 
 MAX_WALK_QUERIES = 8  # RFC 9989 4.10
@@ -64,7 +63,6 @@ def check_dmarc(ctx: Context) -> None:
                 ctx.add(
                     CHECK,
                     "dmarc-multiple-records",
-                    Severity.ERROR,
                     f"{len(records)} DMARC records at _dmarc.{domain}; receivers ignore all of them",
                 )
             continue
@@ -79,7 +77,7 @@ def check_dmarc(ctx: Context) -> None:
     if chosen is None:
         if not own_discarded:
             where = f"_dmarc.{domain}" if domain == org else f"_dmarc.{domain} or any parent domain"
-            ctx.add(CHECK, "dmarc-not-found", Severity.ERROR, f"No DMARC record at {where}")
+            ctx.add(CHECK, "dmarc-not-found", f"No DMARC record at {where}")
         return
     _check_record(ctx, chosen[0], chosen[1], org)
 
@@ -121,7 +119,6 @@ def _check_external(ctx: Context, tag: str, uri: str, record_domain: str, org: s
         ctx.add(
             CHECK,
             "dmarc-rua-external-destination",
-            Severity.WARN,
             f"{tag} destination {address} is outside {org}, and {name} is too long for DNS, "
             "so receivers cannot verify it and ignore this address",
         )
@@ -131,7 +128,6 @@ def _check_external(ctx: Context, tag: str, uri: str, record_domain: str, org: s
         ctx.add(
             CHECK,
             "dmarc-rua-external-destination",
-            Severity.WARN,
             f"{tag} destination {address} is outside {org}, and {host} has not authorised reports "
             f"for {record_domain}: no v=DMARC1 record at {name}. Receivers ignore this address",
         )
@@ -143,7 +139,6 @@ def _check_external(ctx: Context, tag: str, uri: str, record_domain: str, org: s
             ctx.add(
                 CHECK,
                 "dmarc-rua-external-destination",
-                Severity.WARN,
                 f"{name} replaces {tag} with {other} on another host ({other_host}); "
                 f"receivers send no report to {address} or to the replacement",
             )
@@ -156,7 +151,6 @@ def _check_record(ctx: Context, record_domain: str, record: str, org: str) -> No
         ctx.add(
             CHECK,
             "dmarc-inherited",
-            Severity.INFO,
             f"No DMARC record at _dmarc.{ctx.domain}; the record at {name} applies to it",
         )
     tags, bad = parse_tags(record)
@@ -179,23 +173,21 @@ def _check_record(ctx: Context, record_domain: str, record: str, org: str) -> No
             pct = None
     if problems:
         message = f"DMARC record at {name} is invalid: " + "; ".join(problems)
-        ctx.add(CHECK, "dmarc-syntax-error", Severity.ERROR, message)
+        ctx.add(CHECK, "dmarc-syntax-error", message)
 
     p = values.get("p", "").lower()
     if "p" not in values:
-        ctx.add(CHECK, "dmarc-invalid-policy", Severity.ERROR, "DMARC record has no p= tag")
+        ctx.add(CHECK, "dmarc-invalid-policy", "DMARC record has no p= tag")
     elif p not in POLICIES:
         ctx.add(
             CHECK,
             "dmarc-invalid-policy",
-            Severity.ERROR,
             f"p={values['p']} is not none, quarantine or reject",
         )
     elif p == "none" and not inherited:
         ctx.add(
             CHECK,
             "dmarc-policy-none",
-            Severity.WARN,
             "DMARC policy is p=none: spoofed mail is reported but still delivered",
         )
     if inherited and p in POLICIES:
@@ -205,7 +197,6 @@ def _check_record(ctx: Context, record_domain: str, record: str, org: str) -> No
             ctx.add(
                 CHECK,
                 "dmarc-policy-none",
-                Severity.WARN,
                 f"The policy that applies to {ctx.domain} is {applied}=none (from {name}): "
                 "spoofed mail is reported but still delivered",
             )
@@ -218,7 +209,6 @@ def _check_record(ctx: Context, record_domain: str, record: str, org: str) -> No
             ctx.add(
                 CHECK,
                 "dmarc-invalid-policy",
-                Severity.ERROR,
                 f"{tag}={values[tag]} is not none, quarantine or reject",
             )
         elif value == "none" and p in ("quarantine", "reject"):
@@ -226,7 +216,6 @@ def _check_record(ctx: Context, record_domain: str, record: str, org: str) -> No
             ctx.add(
                 CHECK,
                 "dmarc-subdomain-policy-none",
-                Severity.WARN,
                 f"{tag}=none leaves {what} unprotected although p={p}",
             )
 
@@ -234,14 +223,12 @@ def _check_record(ctx: Context, record_domain: str, record: str, org: str) -> No
         ctx.add(
             CHECK,
             "dmarc-partial-pct",
-            Severity.WARN,
-            f"pct={pct}: the policy only applies to {pct}% of failing mail",
+            f"pct={pct}: receivers that follow RFC 9989 ignore pct and apply the full policy",
         )
     if values.get("t", "").lower() == "y":
         ctx.add(
             CHECK,
             "dmarc-testing-mode",
-            Severity.WARN,
             "t=y: receivers are asked to apply a less strict policy (testing mode)",
         )
 
@@ -249,7 +236,6 @@ def _check_record(ctx: Context, record_domain: str, record: str, org: str) -> No
         ctx.add(
             CHECK,
             "dmarc-no-rua",
-            Severity.INFO,
             "No rua= tag: you will not receive aggregate DMARC reports",
         )
     for tag in ("rua", "ruf"):
@@ -258,7 +244,6 @@ def _check_record(ctx: Context, record_domain: str, record: str, org: str) -> No
                 ctx.add(
                     CHECK,
                     "dmarc-invalid-report-uri",
-                    Severity.WARN,
                     f"{tag} URI {uri!r} is not a valid mailto: address",
                 )
             else:
@@ -269,6 +254,5 @@ def _check_record(ctx: Context, record_domain: str, record: str, org: str) -> No
         ctx.add(
             CHECK,
             "dmarc-unknown-tag",
-            Severity.INFO,
             "Unknown DMARC tag(s) ignored by receivers: " + ", ".join(unknown),
         )

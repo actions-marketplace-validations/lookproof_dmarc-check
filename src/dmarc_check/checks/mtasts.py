@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import re
 
-from ..findings import Severity
 from ..https import MAX_POLICY_BYTES, FetchError
 from . import Context, parse_tags
 
@@ -66,7 +65,6 @@ def check_mtasts(ctx: Context) -> None:
         ctx.add(
             CHECK,
             "mtasts-not-found",
-            Severity.INFO,
             f"No MTA-STS record at {name}; inbound TLS can be downgraded",
         )
         return
@@ -74,7 +72,6 @@ def check_mtasts(ctx: Context) -> None:
         ctx.add(
             CHECK,
             "mtasts-multiple-records",
-            Severity.ERROR,
             f"{len(records)} MTA-STS records at {name}; senders treat this as no policy",
         )
         return
@@ -86,7 +83,6 @@ def check_mtasts(ctx: Context) -> None:
         ctx.add(
             CHECK,
             "mtasts-invalid-record",
-            Severity.ERROR,
             f"MTA-STS record at {name} needs v=STSv1 and an id= of 1-32 letters/digits",
         )
         return
@@ -96,57 +92,53 @@ def check_mtasts(ctx: Context) -> None:
     try:
         resp = ctx.fetch_policy(host)
     except FetchError as exc:
-        ctx.add(CHECK, "mtasts-policy-unavailable", Severity.ERROR, f"Could not fetch {url}: {exc}")
+        ctx.add(CHECK, "mtasts-policy-unavailable", f"Could not fetch {url}: {exc}")
         return
     if 300 <= resp.status < 400:
         ctx.add(
             CHECK,
             "mtasts-policy-unavailable",
-            Severity.ERROR,
             f"{url} redirects (HTTP {resp.status}); redirects are not allowed",
         )
         return
     if resp.status != 200:
-        ctx.add(CHECK, "mtasts-policy-unavailable", Severity.ERROR, f"{url} returned HTTP {resp.status}")
+        ctx.add(CHECK, "mtasts-policy-unavailable", f"{url} returned HTTP {resp.status}")
         return
     media_type = resp.content_type.split(";", 1)[0].strip().lower()
     if media_type != "text/plain":
         ctx.add(
             CHECK,
             "mtasts-invalid-policy",
-            Severity.ERROR,
             f"{url} is served as {media_type or 'no content type'}; it must be text/plain",
         )
         return
     if len(resp.body) > MAX_POLICY_BYTES:
-        ctx.add(CHECK, "mtasts-invalid-policy", Severity.ERROR, f"{url} is larger than {MAX_POLICY_BYTES} bytes")
+        ctx.add(CHECK, "mtasts-invalid-policy", f"{url} is larger than {MAX_POLICY_BYTES} bytes")
         return
     try:
         text = resp.body.decode("utf-8")
     except UnicodeDecodeError:
-        ctx.add(CHECK, "mtasts-invalid-policy", Severity.ERROR, f"{url} is not valid UTF-8")
+        ctx.add(CHECK, "mtasts-invalid-policy", f"{url} is not valid UTF-8")
         return
 
     fields, patterns, problems = parse_policy(text)
     if problems:
-        ctx.add(CHECK, "mtasts-invalid-policy", Severity.ERROR, "MTA-STS policy is invalid: " + "; ".join(problems))
+        ctx.add(CHECK, "mtasts-invalid-policy", "MTA-STS policy is invalid: " + "; ".join(problems))
         return
     mode = fields["mode"]
     if mode == "none":
-        ctx.add(CHECK, "mtasts-mode-none", Severity.WARN, "MTA-STS policy mode is none (policy withdrawn)")
+        ctx.add(CHECK, "mtasts-mode-none", "MTA-STS policy mode is none (policy withdrawn)")
         return
     if mode == "testing":
         ctx.add(
             CHECK,
             "mtasts-mode-testing",
-            Severity.INFO,
             "MTA-STS policy mode is testing: failures are reported, not enforced",
         )
     if int(fields["max_age"]) < MIN_MAX_AGE:
         ctx.add(
             CHECK,
             "mtasts-low-max-age",
-            Severity.WARN,
             f"max_age={fields['max_age']} is under one day ({MIN_MAX_AGE})",
         )
     uncovered = [h for h in ctx.mx_hosts if not any(mx_matches(p, h) for p in patterns)]
@@ -155,7 +147,6 @@ def check_mtasts(ctx: Context) -> None:
             ctx.add(
                 CHECK,
                 "mtasts-mx-not-covered",
-                Severity.ERROR,
                 "MX host(s) not covered by the enforced MTA-STS policy, mail to them will fail: "
                 + ", ".join(uncovered),
             )
@@ -163,6 +154,5 @@ def check_mtasts(ctx: Context) -> None:
             ctx.add(
                 CHECK,
                 "mtasts-mx-not-covered-testing",
-                Severity.WARN,
                 "MX host(s) not covered by the MTA-STS policy: " + ", ".join(uncovered),
             )

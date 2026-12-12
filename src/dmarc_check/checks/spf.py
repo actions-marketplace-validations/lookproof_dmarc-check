@@ -7,7 +7,6 @@ import re
 from dataclasses import dataclass, field
 
 from ..dns_client import normalize
-from ..findings import Severity
 from . import Context
 
 CHECK = "spf"
@@ -49,8 +48,8 @@ class _State:
     stack: list[str] = field(default_factory=list)
     macros_seen: bool = False
 
-    def report(self, fid: str, severity: Severity, message: str) -> None:
-        self.ctx.add(CHECK, fid, severity, message)
+    def report(self, fid: str, detail: str) -> None:
+        self.ctx.add(CHECK, fid, detail)
 
 
 @dataclass
@@ -96,7 +95,6 @@ def _parse(record: str, where: str, st: _State) -> tuple[list[_Term], dict[str, 
     if errors:
         st.report(
             "spf-syntax-error",
-            Severity.ERROR,
             f"SPF record{where} is invalid: " + "; ".join(errors),
         )
         return None
@@ -212,14 +210,12 @@ def _fetch_spf(st: _State, target: str, via: str) -> str | None:
     if not records:
         st.report(
             "spf-include-not-found",
-            Severity.ERROR,
             f"{via}:{target} has no SPF record (this is a permanent error)",
         )
         return None
     if len(records) > 1:
         st.report(
             "spf-multiple-records",
-            Severity.ERROR,
             f"{via}:{target} publishes {len(records)} SPF records",
         )
         return None
@@ -235,7 +231,6 @@ def _mx_term(st: _State, target: str, raw: str) -> None:
     elif len(hosts) > MAX_MX_NAMES:
         st.report(
             "spf-mx-too-many-records",
-            Severity.ERROR,
             f"SPF {raw} points to {target}, which has {len(hosts)} MX names; an mx mechanism may "
             f"look up at most {MAX_MX_NAMES} (RFC 7208 4.6.4), so receivers return permerror",
         )
@@ -275,7 +270,6 @@ def _evaluate(st: _State, domain: str, record: str) -> _Verdict:
             if term.name == "ptr" and len(st.stack) == 1:
                 st.report(
                     "spf-ptr-mechanism",
-                    Severity.WARN,
                     "SPF uses the ptr mechanism, which is slow and deprecated (RFC 7208 5.5)",
                 )
             if st.lookups > HARD_CAP:
@@ -324,7 +318,6 @@ def _descend(st: _State, target: str, via: str) -> _Verdict | None:
     if target in st.stack:
         st.report(
             "spf-include-loop",
-            Severity.ERROR,
             f"SPF {via} loop: {' -> '.join([*st.stack, target])}",
         )
         return None
@@ -350,13 +343,12 @@ def check_spf(ctx: Context) -> None:
     ans = ctx.resolver.txt(ctx.domain)
     records = [t for t in ans.records if is_spf(t)]
     if not records:
-        ctx.add(CHECK, "spf-not-found", Severity.ERROR, f"No SPF record on {ctx.domain}")
+        ctx.add(CHECK, "spf-not-found", f"No SPF record on {ctx.domain}")
         return
     if len(records) > 1:
         ctx.add(
             CHECK,
             "spf-multiple-records",
-            Severity.ERROR,
             f"{len(records)} SPF records on {ctx.domain}; there must be exactly one",
         )
         return
@@ -364,27 +356,24 @@ def check_spf(ctx: Context) -> None:
     verdict = _evaluate(st, ctx.domain, records[0])
 
     for source in verdict.passes:
-        ctx.add(CHECK, "spf-pass-all", Severity.ERROR, _pass_all_message(ctx.domain, source))
+        ctx.add(CHECK, "spf-pass-all", _pass_all_message(ctx.domain, source))
     if st.lookups > MAX_LOOKUPS:
         count = f"more than {HARD_CAP}" if st.lookups > HARD_CAP else str(st.lookups)
         ctx.add(
             CHECK,
             "spf-too-many-lookups",
-            Severity.ERROR,
             f"SPF needs {count} DNS lookups (limit {MAX_LOOKUPS})",
         )
     if st.void > MAX_VOID_LOOKUPS:
         ctx.add(
             CHECK,
             "spf-too-many-void-lookups",
-            Severity.ERROR,
             f"SPF has {st.void} void lookups (limit {MAX_VOID_LOOKUPS})",
         )
     if st.macros_seen:
         ctx.add(
             CHECK,
             "spf-macro-not-evaluated",
-            Severity.INFO,
             "SPF uses macros; macro targets were counted but not resolved",
         )
 
@@ -394,13 +383,13 @@ def check_spf(ctx: Context) -> None:
         ctx.add(
             CHECK,
             "spf-neutral-all",
-            Severity.WARN,
             "SPF ends in ?all (neutral), which gives no protection",
         )
+    elif verdict.ending == "~":
+        ctx.add(CHECK, "spf-softfail-all", "SPF ends in ~all (softfail)")
     elif verdict.ending is None and verdict.complete:
         ctx.add(
             CHECK,
             "spf-no-all",
-            Severity.INFO,
             "SPF has no all mechanism; unmatched senders default to neutral",
         )

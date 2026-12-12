@@ -83,7 +83,7 @@ def test_valid_syntax(dns, make_ctx, record: str) -> None:
     dns.mx_records["example.com"] = [(10, "mail.example.com")]
     ctx = make_ctx()
     check_spf(ctx)
-    assert ids(ctx) == []
+    assert [i for i in ids(ctx) if i != "spf-softfail-all"] == []
 
 
 def test_syntax_error_in_include_is_reported(dns, make_ctx) -> None:
@@ -92,7 +92,7 @@ def test_syntax_error_in_include_is_reported(dns, make_ctx) -> None:
     ctx = make_ctx()
     check_spf(ctx)
     assert ids(ctx) == ["spf-syntax-error"]
-    assert "bad.example" in ctx.findings[0].message
+    assert "bad.example" in ctx.findings[0].detail
 
 
 def _chain(dns, n: int) -> None:
@@ -123,7 +123,7 @@ def test_too_many_lookups_counts_recursively(dns, make_ctx) -> None:
     check_spf(ctx)
     assert "spf-too-many-lookups" in ids(ctx)
     finding = next(f for f in ctx.findings if f.id == "spf-too-many-lookups")
-    assert "13 DNS lookups" in finding.message
+    assert "13 DNS lookups" in finding.detail
 
 
 def test_runaway_lookups_are_capped(dns, make_ctx) -> None:
@@ -131,7 +131,7 @@ def test_runaway_lookups_are_capped(dns, make_ctx) -> None:
     ctx = make_ctx()
     check_spf(ctx)
     assert ids(ctx) == ["spf-too-many-lookups"]
-    assert "more than 40" in ctx.findings[0].message
+    assert "more than 40" in ctx.findings[0].detail
     assert len(dns.queries) < 45
 
 
@@ -141,7 +141,7 @@ def test_void_lookups(dns, make_ctx) -> None:
     ctx = make_ctx()
     check_spf(ctx)
     assert ids(ctx) == ["spf-too-many-void-lookups"]
-    assert "3 void" in ctx.findings[0].message
+    assert "3 void" in ctx.findings[0].detail
 
 
 def test_two_void_lookups_ok(dns, make_ctx) -> None:
@@ -191,7 +191,7 @@ def test_redirect_to_pass_all(dns, make_ctx) -> None:
     ctx = make_ctx()
     check_spf(ctx)
     assert ids(ctx) == ["spf-pass-all"]
-    assert "open.example.net" in ctx.findings[0].message
+    assert "open.example.net" in ctx.findings[0].detail
 
 
 def test_redirect_to_neutral_all(dns, make_ctx) -> None:
@@ -210,7 +210,7 @@ def test_include_of_pass_all(dns, make_ctx) -> None:
     ctx = make_ctx()
     check_spf(ctx)
     assert ids(ctx) == ["spf-pass-all"]
-    assert "include" in ctx.findings[0].message and "open.example.net" in ctx.findings[0].message
+    assert "include" in ctx.findings[0].detail and "open.example.net" in ctx.findings[0].detail
 
 
 def test_include_of_pass_all_two_levels_down(dns, make_ctx) -> None:
@@ -220,7 +220,7 @@ def test_include_of_pass_all_two_levels_down(dns, make_ctx) -> None:
     ctx = make_ctx()
     check_spf(ctx)
     assert ids(ctx) == ["spf-pass-all"]
-    assert "b.example.net" in ctx.findings[0].message
+    assert "b.example.net" in ctx.findings[0].detail
 
 
 def test_include_of_pass_all_through_redirect(dns, make_ctx) -> None:
@@ -295,15 +295,15 @@ def test_every_address_range_is_pass_all(dns, make_ctx) -> None:
     ctx = make_ctx()
     check_spf(ctx)
     assert ids(ctx) == ["spf-pass-all", "spf-pass-all"]
-    assert "ip4:0.0.0.0/0" in ctx.findings[0].message
-    assert "ip6:::/0" in ctx.findings[1].message
+    assert "ip4:0.0.0.0/0" in ctx.findings[0].detail
+    assert "ip6:::/0" in ctx.findings[1].detail
 
 
 def test_every_ipv4_address_is_pass_all(dns, make_ctx) -> None:
     dns.txt_records["example.com"] = ["v=spf1 ip4:10.0.0.0/0 ~all"]
     ctx = make_ctx()
     check_spf(ctx)
-    assert ids(ctx) == ["spf-pass-all"]
+    assert ids(ctx) == ["spf-pass-all", "spf-softfail-all"]
 
 
 def test_every_address_after_fail_all_is_ignored(dns, make_ctx) -> None:
@@ -325,7 +325,7 @@ def test_fail_every_address_is_not_pass_all(dns, make_ctx) -> None:
     dns.txt_records["example.com"] = ["v=spf1 -ip4:0.0.0.0/0 ip4:192.0.2.1 ~all"]
     ctx = make_ctx()
     check_spf(ctx)
-    assert ids(ctx) == []
+    assert ids(ctx) == ["spf-softfail-all"]
 
 
 # RFC 7208 4.6.4: an mx mechanism may need at most 10 address lookups.
@@ -352,7 +352,7 @@ def test_mx_with_more_than_ten_names(dns, make_ctx) -> None:
     check_spf(ctx)
     assert ids(ctx) == ["spf-mx-too-many-records"]
     assert ctx.findings[0].severity is Severity.ERROR
-    assert "11" in ctx.findings[0].message
+    assert "11" in ctx.findings[0].detail
 
 
 def test_mx_host_without_address_is_a_void_lookup(dns, make_ctx) -> None:
@@ -420,11 +420,13 @@ def test_neutral_all(dns, make_ctx) -> None:
     assert ctx.findings[0].severity is Severity.WARN
 
 
-def test_softfail_all_ok(dns, make_ctx) -> None:
+def test_softfail_all_is_info(dns, make_ctx) -> None:
     dns.txt_records["example.com"] = ["v=spf1 ip4:192.0.2.1 ~all"]
     ctx = make_ctx()
     check_spf(ctx)
-    assert ids(ctx) == []
+    assert ids(ctx) == ["spf-softfail-all"]
+    assert ctx.findings[0].severity is Severity.INFO
+    assert ctx.findings[0].message == "The SPF policy ends with softfail (~all)."
 
 
 def test_no_all(dns, make_ctx) -> None:

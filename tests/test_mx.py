@@ -70,7 +70,7 @@ def test_root_target_with_nonzero_preference_is_not_null_mx(dns, make_ctx) -> No
     ctx = make_ctx()
     check_mx(ctx)
     assert ids(ctx) == ["mx-target-unresolvable"]
-    assert "preference 0" in ctx.findings[0].message
+    assert "preference 0" in ctx.findings[0].detail
     assert not ctx.null_mx
     assert ctx.mx_hosts == []
 

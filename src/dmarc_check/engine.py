@@ -159,9 +159,9 @@ def check_domain(
             break
         except DnsError as exc:
             fid = "dns-resolver-timeout" if exc.timeout else "dns-resolver-failure"
-            ctx.add(name, fid, Severity.ERROR, f"{name} check incomplete: {exc}")
+            ctx.add(name, fid, f"{name} check incomplete: {exc}")
         except Exception as exc:  # noqa: BLE001 - one broken check must not hide the rest
-            ctx.add(name, "check-internal-error", Severity.ERROR, f"{name} check crashed: {type(exc).__name__}: {exc}")
+            ctx.add(name, "check-internal-error", f"{name} check crashed: {type(exc).__name__}: {exc}")
     return DomainResult(domain, ctx.findings)
 
 

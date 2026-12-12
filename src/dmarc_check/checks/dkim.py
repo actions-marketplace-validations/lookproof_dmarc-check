@@ -5,7 +5,6 @@ from __future__ import annotations
 import base64
 import binascii
 
-from ..findings import Severity
 from . import Context, parse_tags
 
 CHECK = "dkim"
@@ -76,13 +75,12 @@ def _check_selector(ctx: Context, selector: str) -> None:
     ans = ctx.resolver.txt(name)
     records = [t for t in ans.records if "p=" in t.replace(" ", "")]
     if not records:
-        ctx.add(CHECK, "dkim-not-found", Severity.ERROR, f"No DKIM key at {name}")
+        ctx.add(CHECK, "dkim-not-found", f"No DKIM key at {name}")
         return
     if len(records) > 1:
         ctx.add(
             CHECK,
             "dkim-multiple-records",
-            Severity.ERROR,
             f"{len(records)} DKIM key records at {name}; verification is unpredictable",
         )
         return
@@ -95,7 +93,6 @@ def _check_selector(ctx: Context, selector: str) -> None:
         ctx.add(
             CHECK,
             "dkim-syntax-error",
-            Severity.ERROR,
             f"DKIM record for selector {selector} is invalid: " + "; ".join(problems),
         )
         return
@@ -104,7 +101,6 @@ def _check_selector(ctx: Context, selector: str) -> None:
         ctx.add(
             CHECK,
             "dkim-testing-mode",
-            Severity.INFO,
             f"Selector {selector} has t=y (testing): receivers may ignore failures",
         )
 
@@ -113,14 +109,13 @@ def _check_selector(ctx: Context, selector: str) -> None:
         ctx.add(
             CHECK,
             "dkim-key-revoked",
-            Severity.WARN,
             f"Selector {selector} has an empty p= (key revoked)",
         )
         return
     try:
         der = base64.b64decode(p, validate=True)
     except (binascii.Error, ValueError):
-        ctx.add(CHECK, "dkim-invalid-key", Severity.ERROR, f"Selector {selector}: p= is not valid base64")
+        ctx.add(CHECK, "dkim-invalid-key", f"Selector {selector}: p= is not valid base64")
         return
 
     key_type = values.get("k", "rsa").lower()
@@ -129,12 +124,11 @@ def _check_selector(ctx: Context, selector: str) -> None:
             ctx.add(
                 CHECK,
                 "dkim-invalid-key",
-                Severity.ERROR,
                 f"Selector {selector}: Ed25519 key must be 32 bytes, got {len(der)}",
             )
         return
     if key_type != "rsa":
-        ctx.add(CHECK, "dkim-invalid-key", Severity.ERROR, f"Selector {selector}: unknown key type k={key_type}")
+        ctx.add(CHECK, "dkim-invalid-key", f"Selector {selector}: unknown key type k={key_type}")
         return
     try:
         bits = rsa_key_bits(der)
@@ -142,7 +136,6 @@ def _check_selector(ctx: Context, selector: str) -> None:
         ctx.add(
             CHECK,
             "dkim-invalid-key",
-            Severity.ERROR,
             f"Selector {selector}: RSA key could not be parsed ({exc})",
         )
         return
@@ -150,13 +143,11 @@ def _check_selector(ctx: Context, selector: str) -> None:
         ctx.add(
             CHECK,
             "dkim-key-too-short",
-            Severity.ERROR,
             f"Selector {selector}: {bits}-bit RSA key; receivers reject keys under {MIN_BITS} bits",
         )
     elif bits < WEAK_BITS:
         ctx.add(
             CHECK,
             "dkim-weak-key",
-            Severity.WARN,
             f"Selector {selector}: {bits}-bit RSA key; use {WEAK_BITS} bits",
         )

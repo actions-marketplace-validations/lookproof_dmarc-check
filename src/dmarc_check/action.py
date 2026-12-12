@@ -61,7 +61,7 @@ def main(
 
     print(to_text(report))
     for f in report.failing:
-        print(f"::error title=dmarc-check {f.id} ({f.domain})::{_escape(f.message)} {f.url}")
+        print(f"::error title=dmarc-check {f.id} ({f.domain})::{_escape(f.text)} {f.url}")
 
     _append(env.get("GITHUB_STEP_SUMMARY"), to_markdown(report))
     _set_output(env.get("GITHUB_OUTPUT"), "json", to_json(report))
