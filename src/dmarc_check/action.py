@@ -10,8 +10,8 @@ import secrets
 import sys
 from collections.abc import Mapping
 
-from .dns_client import DnsResolver, Resolver
-from .engine import EXIT_USAGE, UsageError, parse_fail_on, parse_list, run, validate_domain
+from .dns_client import Resolver
+from .engine import EXIT_USAGE, UsageError, make_resolver, parse_fail_on, parse_list, run, validate_domain
 from .github import GitHubClient, GitHubError, sync_issue
 from .https import PolicyFetcher
 from .report import to_json, to_markdown, to_text
@@ -50,14 +50,13 @@ def main(
         if not domains:
             raise UsageError("the domains input is empty")
         fail_on = parse_fail_on(env.get("DMARC_CHECK_FAIL_ON", "error"))
+        if resolver is None:
+            resolver = make_resolver(parse_list([env.get("DMARC_CHECK_RESOLVER", "")]))
     except UsageError as exc:
         print(f"::error title=dmarc-check::{_escape(str(exc))}")
         return EXIT_USAGE
 
     selectors = parse_list([env.get("DMARC_CHECK_DKIM_SELECTORS", "")])
-    if resolver is None:
-        nameservers = parse_list([env.get("DMARC_CHECK_RESOLVER", "")])
-        resolver = DnsResolver(nameservers or None)
     report = run(domains, resolver, selectors, fail_on, fetcher)
 
     print(to_text(report))
