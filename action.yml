@@ -37,6 +37,12 @@ inputs:
     description: Token used for create-issue. It is passed to the check only when create-issue is on.
     required: false
     default: ${{ github.token }}
+  summary-footer:
+    description: >-
+      "false" to leave out the last line of the job summary, a one-line link to Senderward
+      (paid monitoring). It never appears in the log, the outputs or the tracking issue.
+    required: false
+    default: "true"
   python-version:
     description: Python version used to run the check. It is not added to PATH for later steps.
     required: false
@@ -87,6 +93,7 @@ runs:
         DMARC_CHECK_RESOLVER: ${{ inputs.resolver }}
         DMARC_CHECK_CREATE_ISSUE: ${{ inputs.create-issue }}
         DMARC_CHECK_ISSUE_TITLE: ${{ inputs.issue-title }}
+        DMARC_CHECK_SUMMARY_FOOTER: ${{ inputs.summary-footer }}
         # The token is only handed to the step when create-issue is on.
         DMARC_CHECK_GITHUB_TOKEN: ${{ contains(fromJSON('["true","1","yes","on"]'), inputs.create-issue) && inputs.github-token || '' }}
       run: '"$PYTHON" -m dmarc_check.action'
