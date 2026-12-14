@@ -1,4 +1,5 @@
-# Dependabot: weekly updates; minor and patch bumps are grouped into one PR per ecosystem.
+# Dependabot: weekly updates. pip groups minor and patch bumps into one PR;
+# github-actions groups every update, majors included, into one weekly PR.
 # The pip entry covers pyproject.toml and action-requirements.txt in the repository root.
 version: 2
 updates:
@@ -20,7 +21,6 @@ updates:
       day: "monday"
     open-pull-requests-limit: 5
     groups:
-      github-actions-minor-patch:
-        update-types:
-          - "minor"
-          - "patch"
+      github-actions:
+        patterns:
+          - "*"
